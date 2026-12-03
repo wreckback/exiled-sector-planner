@@ -849,7 +849,7 @@ else warn('  ! no optional volume toggles found (VolumeToggles / SkillTreeSettin
 
 // UI strings the planner reuses.
 const uiPrefixes = ['ui.node.', 'tier.', 'node.block.', 'node.requires.', 'socketable.anchor.gate.', 'socketable.doctrine.', 'socketable.radius',
-    'socketable.rootConduit.', 'subroutine.grant.', 'ui.stats.group.', 'node.integration.'];
+    'socketable.rootConduit.', 'subroutine.grant.', 'ui.stats.group.', 'node.integration.', 'node.researchStation.', 'socketable.chaotic.'];
 const uiKeys = ['settings.volumes.header', 'settings.volumes.about', 'summary.forFirst', 'ui.stats.expand', 'ui.stats.collapse', 'ui.stats.nodes', 'ui.stats.breakdown.heading'];
 for (const [k, v] of strings) {
     if (uiPrefixes.some((p) => startsCaseless(k, p)) || inCaseless(k, uiKeys)) neededStrings.set(k, v);

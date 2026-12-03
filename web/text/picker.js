@@ -82,6 +82,9 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     "picker.summary.leap.nodes.one": "{count} node",
     "picker.summary.leap.nodes.other": "{count} nodes",
     "picker.summary.doctrineInactive": "Inactive: only one doctrine archive works per ship.",
+    // e.g. 9 notables in its radius become copies of notables outside it, rolled per item; the planner shows the originals.
+    "picker.summary.chaotic.one": "{count} notable in its radius becomes a copy of a notable outside it, rolled per item; the planner shows the original.",
+    "picker.summary.chaotic.other": "{count} notables in its radius become copies of notables outside it, rolled per item; the planner shows the originals.",
     // e.g. 14 nodes in its radius are rewritten. What each gets is rolled per item, so the totals leave it out.
     "picker.summary.rewritten": "{count} nodes in its radius are rewritten. What each gets is rolled per item, so the totals leave it out.",
     "picker.summary.augmented": "{count} nodes in its radius are augmented. What each gets is rolled per item, so the totals leave it out.",

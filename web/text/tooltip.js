@@ -81,6 +81,8 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     // (No modifier has two effects in the current data; this is how it would read.)
     // e.g. · 2–4% increased armor and 2–4% increased hull points.
     "tooltip.doctrine.lineJoin": " and ",
+    // e.g. Chaotic Archive turns it into a copy of a notable outside its radius, rolled from the item's hidden seed, so the planner shows the original. In game it and the notable it copies can't both be allocated.
+    "tooltip.chaotic.copies": "{item} turns it into a copy of a notable outside its radius, rolled from the item's hidden seed, so the planner shows the original. In game it and the notable it copies can't both be allocated.",
     // e.g. On the Root Conduit's route: +5 High Tech affinity.
     "tooltip.conduitRoute": "On the Root Conduit's route: +5 {affinity} affinity.",
     // The research station and its subsystems.

@@ -930,6 +930,10 @@
   }
   const RADIUS_TIERS = new Set(['SMALL', 'NOTABLE', 'KEYSTONE']);
   const subLine = (def, effect) => (def.lines || []).find(l => l.effect === effect);
+  // Chaotic Archive (mod 0.14.0, ChaoticCopies): turns the notables in its radius into copies of notables outside it,
+  // picked from the item's hidden seed, so the planner only describes it (as it does doctrines).
+  const copiesNotables = def => !!subLine(def, 'RADIUS_NOTABLES_COPY_OUTSIDE_NOTABLES');
+  const limitKind = def => (def.kind === 'UNIQUE' && copiesNotables(def) ? 'DOCTRINE' : def.kind);
   // Notables a modspec cache can hold: NOTABLE, not a choice node, not the research station, anywhere in the tree
   // (ModspecCaches.isGrantable).
   const grantableNodes = nodes.filter(n => n.tier === 'NOTABLE' && !isChoice(n) && !isStationNode(n));
@@ -942,7 +946,7 @@
       .map(([s, e]) => ({ socket: byId.get(s), def: SUBS.get(e.id), entry: e }));
     // RadiusUniques.Shaping: silent (node id -> the item silencing it, the first one in socket order), boost (small node id
     // -> { percent, def }, summed over items, credited to the first) and free (freeEntryMap). Allocated or not, as in game.
-    const sc = { active, silent: new Map(), boost: new Map(), free: freeEntryMap(), shellCount: new Map(), granted: new Map(), conduit: null, doctrine: null };
+    const sc = { active, silent: new Map(), boost: new Map(), free: freeEntryMap(), shellCount: new Map(), granted: new Map(), conduit: null, doctrine: null, chaotic: null };
     for (const a of active) {
       const r = subRadius(a.def);
       if (subLine(a.def, 'EVERY_AFFINITY_FLAT_PER_EMPTY_SHELL_NODE') && r) {
@@ -959,8 +963,11 @@
           else if (n.tier === 'SMALL') { const b = sc.boost.get(n.id); sc.boost.set(n.id, b ? { ...b, percent: b.percent + meek.max } : { percent: meek.max, def: a.def }); }
         }
       }
-      if (a.def.kind === 'DOCTRINE' && !sc.doctrine && r) {
-        sc.doctrine = { def: a.def, socket: a.socket, nodes: new Set(nodesInRadius(a.socket, r).filter(n => RADIUS_TIERS.has(n.tier)).map(n => n.id)) };
+      // The doctrine layer (DoctrineOverrides.buildLayer): the first socket holding a doctrine archive or Chaotic Archive.
+      if ((a.def.kind === 'DOCTRINE' || copiesNotables(a.def)) && !sc.doctrine && !sc.chaotic && r) {
+        const inR = nodesInRadius(a.socket, r);
+        if (copiesNotables(a.def)) sc.chaotic = { def: a.def, socket: a.socket, nodes: new Set(inR.filter(n => n.tier === 'NOTABLE').map(n => n.id)) };
+        else sc.doctrine = { def: a.def, socket: a.socket, nodes: new Set(inR.filter(n => RADIUS_TIERS.has(n.tier)).map(n => n.id)) };
       }
       if (a.def.kind === 'ROOT_CONDUIT' && !sc.conduit) sc.conduit = { def: a.def, socket: a.socket, aff: a.entry.aff || AFFINITY_KEYS[0], route: null, count: 0 };
       if (a.def.kind === 'MODSPEC_CACHE') {
@@ -1042,10 +1049,12 @@
     return route.reverse();
   }
   // Per-ship limits: SubroutineKind (doctrine, conduit: 1) and the item's own socket_limit (uniques: 1).
+  // Chaotic Archive (a unique) counts as a doctrine for this (SubroutineSocketLimits.limitsOf).
   function subLimitProblem(def, socketId) {
     const others = [...state.subs].filter(([s]) => s !== socketId).map(([, e]) => SUBS.get(e.id)).filter(Boolean);
-    const kindCap = D.subroutineKinds && D.subroutineKinds[def.kind] ? D.subroutineKinds[def.kind].perShip : null;
-    if (kindCap != null && others.filter(o => o.kind === def.kind).length >= kindCap) return tr('rule.subKindLimit', { count: kindCap, kind: idName('subKind', def.kind, () => humanize(def.kind).toLowerCase()) });
+    const kind = limitKind(def);
+    const kindCap = D.subroutineKinds && D.subroutineKinds[kind] ? D.subroutineKinds[kind].perShip : null;
+    if (kindCap != null && others.filter(o => limitKind(o) === kind).length >= kindCap) return tr('rule.subKindLimit', { count: kindCap, kind: idName('subKind', kind, () => humanize(kind).toLowerCase()) });
     if (def.socketLimit && others.filter(o => o.id === def.id).length >= def.socketLimit) return tr('rule.subLimit', { count: def.socketLimit });
     return null;
   }
@@ -3153,6 +3162,7 @@
       const leap = [...sc.free].find(([, ids]) => ids.has(n.id));
       if (leap) html += `<div class="tt-note">${trHtml('tooltip.radius.freeEntry', { item: SUBS.get(state.subs.get(leap[0]).id).name })}</div>`;
     }
+    if (sc.chaotic && sc.chaotic.nodes.has(n.id)) html += `<div class="tt-note">${trHtml('tooltip.chaotic.copies', { item: sc.chaotic.def.name })}</div>`;
     const d = sc.doctrine;
     if (d && d.nodes.has(n.id)) {
       if (d.def.behaviour === 'REWRITE') {
@@ -3361,6 +3371,10 @@
     if (subLine(def, 'RADIUS_NODES_ALLOCATE_UNCONNECTED')) {
       const ids = sc.free.get(socket.id) || new Set();
       return tr('picker.summary.leap', { nodes: tr('picker.summary.leap.nodes', { count: ids.size }), count: [...ids].filter(id => state.alloc.has(id)).length });
+    }
+    if (copiesNotables(def)) {
+      const c = sc.chaotic && sc.chaotic.socket === socket ? sc.chaotic : null;
+      return c ? tr('picker.summary.chaotic', { count: c.nodes.size }) : tr('picker.summary.doctrineInactive');
     }
     if (def.kind === 'DOCTRINE') {
       const d = sc.doctrine && sc.doctrine.socket === socket ? sc.doctrine : null;

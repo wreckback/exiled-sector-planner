@@ -95,7 +95,7 @@ The sections run top to bottom in this order, after the text lookup (see Text). 
      - `subState()` is cached per change, like `rules()`. Active means the socket is allocated, in socket-id order. It works out:
        - the radius shaping (`RadiusUniques.Shaping`): `silent` (node id → the item silencing it: Empty Shell's small nodes, Might of the Meek's notables; the first item in socket order wins), `boost` (Might of the Meek's small nodes → `{percent, def}`, summed over items) and `free` (`freeEntryMap()`: Leap of Logic's socket → the nodes in its radius, except roots and exits, allocatable without a connection), all over the radius, allocated or not
        - Empty Shell's count
-       - the doctrine (the first one only; radius and possibilities, never simulated)
+       - the doctrine layer: the first socket holding a doctrine archive (`doctrine`) or Chaotic Archive (`chaotic`, its radius's notables), as `DoctrineOverrides.buildLayer`; radius and possibilities, never simulated. `limitKind` counts Chaotic Archive as a doctrine for the one-per-ship limit (`SubroutineSocketLimits`)
        - the Root Conduit route (`conduitRoute`, computed after the grants)
        - modspec cache grants with a status (active, byPath, duplicate, volumeOff, ineligible)
      - The radius is `nodesInRadius`: straight-line distance from the socket, Exotech excluded, sizes from `nodeRadii`.

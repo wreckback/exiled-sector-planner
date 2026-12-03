@@ -21,7 +21,7 @@ The mod released 0.13.1-alpha (2026-11-24) and 0.14.0-alpha (2026-12-01); the `M
    - Never reached by paths (`Refusal.STATION_SUBSYSTEM`), outside every radius (`NodeRadiusCache.isExcluded`), left out of templates (`TemplateCapture`) and cache grants.
    - Hull forms: with `rat_abyssal_grid` or `rat_raphaels_grace` in the Ship tab's hull mods, Adaptive Entropy Projector becomes Abyssal Entropy Projector (`HullForms`).
    - Saved in the build JSON, with undo; text from the mod's `node.researchStation.*` strings where they fit.
-6. **Chaotic Archive, described only** (user's choice 2026-12-03; computing the copies from the seed is in Later). Mark the notables in its radius as "becomes a copy of another notable". It shares the doctrine's one-per-ship limit and the doctrine layer (the first allocated socket holding either wins).
+6. ~~**Chaotic Archive, described only**~~ (done 2026-12-03: tooltips on the notables in its radius and a picker summary; it shares the doctrine limit and layer; the extractor now passes the mod's `node.researchStation.*` and `socketable.chaotic.*` strings, which step 5's tooltips had been missing (they fell back to the planner's copies).) (user's choice 2026-12-03; computing the copies from the seed is in Later). Mark the notables in its radius as "becomes a copy of another notable". It shares the doctrine's one-per-ship limit and the doctrine layer (the first allocated socket holding either wins).
 7. Then: `text-check`, a baseline run, CHANGELOG, release, close #3 and #4.
 
 # Now: decide where the mod checkout lives
