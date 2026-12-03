@@ -127,6 +127,22 @@ On `development`, before the 0.13.0 sync. Extracting 0.12.8-alpha with these cha
 - **Honor Guard** (`TOP_SPEED_SHARE_OF_FLAGSHIP_PERCENT`): a per-hull table in a helper class (`Map<HullSize, Float>` filled with `put`) becomes `hullArgs` for `Cls.m(hullSize)` and a joined list for `Cls.m()`. `describeRaw` now uses `hullArgs` even without an `effect.NAME.hullSize` sentence, so the cap is the Hull dropdown's (30/25/20/15 su/s).
 - Names for the Explorarium volume (`domain_drones`) and the Survey mothership defeated gate.
 
+## Synced to mod 0.14.0-alpha (2026-12-03)
+
+Straight from 0.13.0-alpha, skipping 0.13.1-alpha (GitHub issues #3 and #4).
+
+- **Effect text:** six effects new in 0.14.0 showed "?" placeholders. `extract.mjs` now evaluates arithmetic constants (`2f / 3f`), reads record constants (`new Timings(3f, 9f, 3f, 6f)`), follows helpers into superclasses and enum-switch helpers, and shows the reserving auras' per-hull scale (`AuraHullScale`, 1/2/3/4) as "a/b/c/d", as in game.
+- **Gated subroutines removed:** Phoenix Ash Archive and P-Space Lattice are gone from the mod, and with them the planner's gated totals, panels and tooltips. A saved build holding one loads without it.
+- **Might of the Meek:** notables in its radius grant nothing; small nodes in it get +100% to their effects that have a stat mode in game. `extract.mjs` marks those effects (`statMode`) from each effect's backing, null modes included.
+- **Leap of Logic:** nodes in its radius (not roots or exits) can be allocated without a connection, in clicks, waypoints and target mode. They hang on the socket: removing it, or changing its item, drops the nodes left unconnected, as the game does.
+- **Empty Shell:** its summary said +1 per small node; it's +3 (the totals were right). Silencing now goes through the same radius rules as Might of the Meek, with the mod's wording in tooltips.
+- **Phase Concord:** Secrets of the Frontier's Concord nodes need a Phase Concord. The Ship tab has a "Has a Phase Concord" fact, and the three Concord hullmods can be listed.
+- **Affinity percents:** the masteries' +8% (Recursive Refinement's +10%) to an affinity now raise its total, as in game. The planner never applied them.
+- **New volumes:** IX Battlegroup, Melodic and Dustkeeper have names, and the Secrets of the Frontier toggle in Optional rules covers Melodic and Dustkeeper (`extract.mjs` now reads volume lists built from constants).
+- **Research station** (Emergent Threats): a Ship tab setting for how the ship gets it (free, by integration, not available). By integration, a click integrates the station; while it's active, a click chooses one adaptive subsystem, checked against the node rules. Both give their effects with no path and no node slot, and stay out of templates, radii and modspec caches. With Abyssal Grid or Raphael's Grace listed, Adaptive Entropy Projector becomes Abyssal Entropy Projector.
+- **Chaotic Archive:** described only, like the doctrines: tooltips name the notables it turns into copies, and it shares the doctrine archives' one-per-ship limit and layer. Working out the copies from the item's seed is in TODO.md, Later.
+- `update.mjs` watches the new rule files (`RadiusUniques`, `ChaoticCopies`, `ResearchStationNodes`, `ResearchStationAccess`, `HullRequirement`, `ShipRequirement`, `HullForms` and others) and flags `statMode` changes.
+
 ## Planner (`web/`)
 
 **Tree view**
