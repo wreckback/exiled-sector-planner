@@ -1,8 +1,8 @@
 {
-    "release": "0.13.0-alpha",
-    "commit": "913dc00cb945398bfc2020f4fa174fd6f533b66e",
-    "modVersion": "0.13.0",
-    "synced": "2026-11-24 09:13",
+    "release": "0.14.0-alpha",
+    "commit": "edc04bafdd447953fd1290fe47eef8665e8cb220",
+    "modVersion": "0.14.0",
+    "synced": "2026-12-03 09:58",
     "noWording": [
         "BOMBER_ROLE_ACCELERATION_PERCENT",
         "BOMBER_ROLE_TOP_SPEED_PERCENT",
