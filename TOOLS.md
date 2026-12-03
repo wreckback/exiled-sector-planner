@@ -101,7 +101,7 @@ The planner's own text is in `web/text/*.js` (see `CLAUDE.md`, Text). Two tools 
     - `node_radii.json`
     - per-kind limits (`SubroutineKind`)
     - item icons
-  - a `live` flag on effects read live in combat (`StatTarget.liveStat/liveBonus` in the enum constant, a helper class that only builds live targets, or a live `WeaponStatFamily`). It decides what survives gating.
+  - a `live` flag on effects read live in combat (`StatTarget.liveStat/liveBonus` in the enum constant, a helper class that only builds live targets, or a live `WeaponStatFamily`). It decided what survived the gating subroutines, which mod 0.14.0 removed; `app.js` no longer reads it, and it stays because `update.mjs` follows it and the mod still gates effects by it (`supportsTemporaryGating`).
   - anchor item ↔ exit node (`wormhole_anchors.csv`)
   - node and type renames (`node_replacements.csv`, `node_id_renames.csv`, `type_id_renames.csv`)
   - mod version (`mod_info.json`, `{major,minor,patch}`)

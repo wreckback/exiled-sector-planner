@@ -70,10 +70,6 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     // e.g. +11 to every affinity (11 small nodes in its radius). 5 allocated small nodes in it grant nothing.
     "picker.summary.shell.one": "+{small} to every affinity ({small} small nodes in its radius). {count} allocated small node in it grant nothing.",
     "picker.summary.shell.other": "+{small} to every affinity ({small} small nodes in its radius). {count} allocated small nodes in it grant nothing.",
-    // {when} is the gate condition (names.js).
-    // e.g. Below 50% hull: 3 allocated nodes of 5 in its radius apply ×3, live-in-combat effects only.
-    "picker.summary.gate.one": "{when}: {count} allocated node of {total} in its radius apply ×{strength}, live-in-combat effects only.",
-    "picker.summary.gate.other": "{when}: {count} allocated nodes of {total} in its radius apply ×{strength}, live-in-combat effects only.",
     "picker.summary.doctrineInactive": "Inactive: only one doctrine archive works per ship.",
     // e.g. 14 nodes in its radius are rewritten. What each gets is rolled per item, so the totals leave it out.
     "picker.summary.rewritten": "{count} nodes in its radius are rewritten. What each gets is rolled per item, so the totals leave it out.",

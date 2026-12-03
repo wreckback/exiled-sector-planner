@@ -77,13 +77,6 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     "panel.otherEffects": "Other effects",
     // e.g. For the first 10 seconds after deployment
     "panel.temp.heading": "For the first {seconds} seconds after deployment",
-    // A gating subroutine's group. {when} is the gate condition (names.js).
-    // e.g. Below 50% hull (Phoenix Ash Archive, ×3)
-    "panel.gated.heading": "{when} ({item}, ×{strength})",
-    "panel.gated.nothing": "Nothing: none of their effects are read live in combat.",
-    // e.g. 3 allocated nodes in its radius give these instead of their usual effects.
-    "panel.gated.nodes.one": "{count} allocated node in its radius give these instead of their usual effects.",
-    "panel.gated.nodes.other": "{count} allocated nodes in its radius give these instead of their usual effects.",
     "panel.subroutines": "Subroutines",
     "panel.thresholds": "Affinity thresholds reached",
     // After a threshold's effect: which affinity, how many times, and the step size.

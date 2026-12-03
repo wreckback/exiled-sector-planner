@@ -827,18 +827,13 @@
   }
   // ------------------------------------------------------------------ subroutines (socket items besides anchors)
   // One item per socket: an anchor (state.links) or a subroutine (state.subs). A subroutine only works while its socket is
-  // allocated. Mirrors the mod: SubroutineRadius/NodeRadiusCache (radius), RootConduits, EmptyShells, GatedSubroutines,
+  // allocated. Mirrors the mod: SubroutineRadius/NodeRadiusCache (radius), RootConduits, EmptyShells,
   // ModspecCaches/NodeAllocator.grantSocketedNodes (granted notables), DoctrineOverrides (shown, not simulated: its rolls
   // come from a hidden per-item seed).
   const SUBS = new Map((D.subroutines || []).map(s => [s.id, s]));
   // Rarity 0 in subroutines.csv: no drop pool picks it (ItemDrops.isDroppable). Still socketable here, for copies already owned.
   const UNOBTAINABLE_TEXT = tr('label.unobtainable');
   const AFFINITY_KEYS = ['LOW_TECH_AFFINITY_FLAT', 'MIDLINE_AFFINITY_FLAT', 'HIGH_TECH_AFFINITY_FLAT'];
-  // Gating subroutines: the effect that gates, its condition (the id is the mod's summary.gated.* key), and the
-  // condition's name as a heading and inside a sentence.
-  const GATE_OF = { GATES_RADIUS_WHILE_PHASED: 'PHASED', GATES_RADIUS_BELOW_HALF_HULL: 'LOW_HULL', GATES_RADIUS_WHILE_SYSTEM_ACTIVE: 'SYSTEM_ACTIVE' };
-  const GATE_NAMES = { PHASED: tr('name.gate.phased'), LOW_HULL: tr('name.gate.lowHull'), SYSTEM_ACTIVE: tr('name.gate.systemActive') };
-  const GATE_IN_SENTENCE = { PHASED: tr('name.gate.phased.inSentence'), LOW_HULL: tr('name.gate.lowHull.inSentence'), SYSTEM_ACTIVE: tr('name.gate.systemActive.inSentence') };
   const RADIUS_NAMES = { small: tr('label.radius.small'), medium: tr('label.radius.medium'), large: tr('label.radius.large'), extra_large: tr('label.radius.extra_large') };
   const radiusName = r => RADIUS_NAMES[r] || tr('label.radius.other', { radius: String(r).replace(/_/g, ' ') });
   const subRadius = def => (def && def.radius && D.nodeRadii ? D.nodeRadii[def.radius] || 0 : 0);
@@ -865,7 +860,7 @@
     if (subCache) return subCache;
     const active = [...state.subs].filter(([s, e]) => state.alloc.has(s) && SUBS.has(e.id)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([s, e]) => ({ socket: byId.get(s), def: SUBS.get(e.id), entry: e }));
-    const sc = { active, silent: new Set(), shellCount: new Map(), gated: new Map(), granted: new Map(), conduit: null, doctrine: null };
+    const sc = { active, silent: new Set(), shellCount: new Map(), granted: new Map(), conduit: null, doctrine: null };
     for (const a of active) {
       const r = subRadius(a.def);
       if (subLine(a.def, 'EVERY_AFFINITY_FLAT_PER_EMPTY_SHELL_NODE') && r) {
@@ -873,13 +868,6 @@
         const smalls = nodesInRadius(a.socket, r).filter(n => n.tier === 'SMALL');
         sc.shellCount.set(a.socket.id, smalls.length);
         for (const n of smalls) if (state.alloc.has(n.id)) sc.silent.add(n.id);
-      }
-      const gate = (a.def.lines || []).find(l => GATE_OF[l.effect]);
-      if (gate && r) {
-        // GatedSubroutines: the first socket (by id) claims a node.
-        for (const n of nodesInRadius(a.socket, r)) {
-          if (RADIUS_TIERS.has(n.tier) && !sc.gated.has(n.id)) sc.gated.set(n.id, { when: GATE_OF[gate.effect], strength: gate.max, def: a.def, socket: a.socket });
-        }
       }
       if (a.def.kind === 'DOCTRINE' && !sc.doctrine && r) {
         sc.doctrine = { def: a.def, socket: a.socket, nodes: new Set(nodesInRadius(a.socket, r).filter(n => RADIUS_TIERS.has(n.tier)).map(n => n.id)) };
@@ -1487,14 +1475,13 @@
   const volumeName = v => VOLUME_NAMES[v] || humanize(v);
 
   // ------------------------------------------------------------------ summary math
-  // Nodes that give their effects: allocated ones and nodes a modspec cache grants. Empty Shell nodes give nothing, and
-  // gated nodes only give theirs under the gate's condition (marked with `gate`).
+  // Nodes that give their effects: allocated ones and nodes a modspec cache grants. Empty Shell nodes give nothing.
   function contributions() {
     const sc = subState();
     const list = [];
     for (const n of nodes) {
       if (!held(n.id) || sc.silent.has(n.id)) continue;
-      list.push({ node: n, type: effectiveType(n), integ: integratedOn(n), gate: sat(n.id) || grantedActive(n.id) ? sc.gated.get(n.id) || null : null });
+      list.push({ node: n, type: effectiveType(n), integ: integratedOn(n) });
     }
     return list;
   }
@@ -1510,25 +1497,19 @@
       if (label && integ) cur.integ.add(label);
       into.set(effect, cur);
     };
-    // Gated nodes: only effects read live in combat survive, at the gate's strength (SkillTreeEffectSource.gatedEffects).
-    const gated = new Map(); // condition (GATE_OF id) -> { sums, nodes, strength, item }
     // Temporary nodes (temporaryAfterDeploymentSeconds): their effects only last that long after deployment, so they're
     // kept apart from the permanent totals, as the game's EffectTotals groups them.
     const temp = new Map(); // seconds -> { sums, nodes }
     for (const c of contributions()) {
       const secs = c.type.temporaryAfterDeploymentSeconds;
-      if (!c.gate && secs) {
+      if (secs) {
         const g = temp.get(secs) || { sums: new Map(), nodes: 0 };
         g.nodes++;
         for (const e of typeEffects(c.type, c.integ)) add(e.effect, e.magnitude, 'node', g.sums, c.type.name, c.integ);
         temp.set(secs, g);
         continue;
       }
-      if (!c.gate) { for (const e of typeEffects(c.type, c.integ)) add(e.effect, e.magnitude, 'node', sums, c.type.name, c.integ); continue; }
-      const g = gated.get(c.gate.when) || { sums: new Map(), nodes: 0, strength: c.gate.strength, item: c.gate.def.name };
-      g.nodes++;
-      for (const e of typeEffects(c.type, c.integ)) if (D.effects[e.effect]?.live) add(e.effect, e.magnitude * c.gate.strength, 'node', g.sums, c.type.name, c.integ);
-      gated.set(c.gate.when, g);
+      for (const e of typeEffects(c.type, c.integ)) add(e.effect, e.magnitude, 'node', sums, c.type.name, c.integ);
     }
     // Socket effects: Empty Shell affinity and the Root Conduit route.
     const sc = subState();
@@ -1547,7 +1528,7 @@
         if (reached > 0) add(st.effect, reached * st.bonus, 'aff', sums, `${tr('panel.affinityTile', { affinity: AFFINITY_NAMES[k] || humanize(k) })} ${reached}×${st.size}`);
       }
     }
-    return { sums, aff, affBonuses, gated, temp };
+    return { sums, aff, affBonuses, temp };
   }
   // The Effects tab's groups, in order: [heading, effect name pattern]. Effects matching none go under Other.
   const GROUPS = [
@@ -2723,13 +2704,6 @@
         html += `<div class="stat-group"><h3>${esc(tr('panel.temp.heading', { seconds: secs }))}</h3>` +
           lines.map(s => `<div class="stat-line">${describe(s.effect, s.magnitude)}<span class="src">${esc(tr('panel.src.nodes', { count: s.sources }))}</span></div>`).join('') + '</div>';
       }
-      // Gated nodes: their live-in-combat effects at the gate's strength, only under its condition.
-      for (const [when, g] of t.gated || []) {
-        const lines = [...g.sums.values()].filter(s => Math.abs(s.magnitude) > 1e-9);
-        html += `<div class="stat-group"><h3>${esc(tr('panel.gated.heading', { when: GATE_NAMES[when], item: g.item, strength: g.strength }))}</h3>` +
-          (lines.length ? lines.map(s => `<div class="stat-line">${describe(s.effect, s.magnitude)}</div>`).join('') : `<div class="stat-line muted">${esc(tr('panel.gated.nothing'))}</div>`) +
-          `<div class="stat-line muted">${esc(tr('panel.gated.nodes', { count: g.nodes }))}</div></div>`;
-      }
       const subLines = subState().active.map(a => `<div class="stat-line"><span class="hl">${esc(a.def.name)}</span> <span class="src">${esc(subSummary(a.def, a.entry, a.socket))}</span>${a.def.unobtainable ? ` <span class="bad">${UNOBTAINABLE_TEXT}</span>` : ''}</div>`);
       if (subLines.length) html += `<div class="stat-group"><h3>${esc(tr('panel.subroutines'))}</h3>${subLines.join('')}</div>`;
       const reached = t.affBonuses.filter(b => b.reached > 0);
@@ -3017,8 +2991,6 @@
     else if (n.tier === 'SMALL' && sc.active.some(a => subLine(a.def, 'EVERY_AFFINITY_FLAT_PER_EMPTY_SHELL_NODE') && nodesInRadius(a.socket, subRadius(a.def)).includes(n))) {
       html += `<div class="tt-note">${trHtml('tooltip.shell.inRadius')}</div>`;
     }
-    const g = sc.gated.get(n.id);
-    if (g) html += `<div class="tt-note">${trHtml('tooltip.gated', { item: g.def.name, when: GATE_IN_SENTENCE[g.when], strength: g.strength })}</div>`;
     const d = sc.doctrine;
     if (d && d.nodes.has(n.id)) {
       if (d.def.behaviour === 'REWRITE') {
@@ -3201,7 +3173,6 @@
   const subKindText = s => s.kind === 'DOCTRINE' ? tr(s.behaviour === 'REWRITE' ? 'label.subKind.doctrine.rewrite' : 'label.subKind.doctrine.augment', { radius: radiusName(s.radius) })
     : s.kind === 'ROOT_CONDUIT' ? tr('label.subKind.conduit')
     : s.kind === 'MODSPEC_CACHE' ? tr('label.subKind.cache')
-    : s.lines && s.lines.some(l => GATE_OF[l.effect]) ? tr('label.subKind.gate', { radius: radiusName(s.radius), when: GATE_IN_SENTENCE[GATE_OF[s.lines.find(l => GATE_OF[l.effect]).effect]], strength: s.lines[0].max })
     : s.lines && subLine(s, 'EVERY_AFFINITY_FLAT_PER_EMPTY_SHELL_NODE') ? tr('label.subKind.shell', { radius: radiusName(s.radius) }) : humanize(s.kind);
   // One line on what a socketed subroutine does right now.
   function subSummary(def, e, socket) {
@@ -3215,12 +3186,6 @@
     if (subLine(def, 'EVERY_AFFINITY_FLAT_PER_EMPTY_SHELL_NODE')) {
       const k = sc.shellCount.get(socket.id) || 0, silent = [...sc.silent].length;
       return tr('picker.summary.shell', { small: k, count: silent });
-    }
-    const gate = (def.lines || []).find(l => GATE_OF[l.effect]);
-    if (gate) {
-      const mine = [...sc.gated.values()].filter(g => g.socket === socket);
-      const allocatedIn = [...sc.gated].filter(([id, g]) => g.socket === socket && held(id)).length;
-      return tr('picker.summary.gate', { when: GATE_NAMES[GATE_OF[gate.effect]], count: allocatedIn, total: mine.length, strength: gate.max });
     }
     if (def.kind === 'DOCTRINE') {
       const d = sc.doctrine && sc.doctrine.socket === socket ? sc.doctrine : null;
@@ -4201,7 +4166,7 @@
   // Mirrors the mod's in-game stat sheet (ShipStatSheets, StatSheetLayout): sections in StatGroup order, each effect
   // under the section of its effect class's package (D.effects[name].group, from the extractor). The planner has no
   // real ship, so there are no base stats to show; every effect is an effect row, as the game does for effects no stat
-  // row covers. Temporary and gated effects stay in their section with the game's own wording around them. Hovering a
+  // row covers. Temporary effects stay in their section with the game's own wording around them. Hovering a
   // row shows its sources (each node or affinity step and its share), like the game's breakdown.
   const STAT_GROUPS = D.statGroups && D.statGroups.length ? D.statGroups : ['MECHANICS'];
   const gameString = (k, fallback) => (k && D.strings && D.strings[k]) || fallback;
@@ -4231,14 +4196,6 @@
     for (const [secs, g] of t.temp || []) {
       const wrap = raw => forFirst.replace('{seconds}', secs).replace('{text}', raw);
       const bs = base && (base.temp.get(secs)?.sums || new Map());
-      for (const s of g.sums.values()) push(s, wrap, bs);
-      if (base) pushGone(bs, g.sums, wrap);
-    }
-    for (const [when, g] of t.gated || []) {
-      // {text} stays a placeholder here: wrap() fills it with each effect below.
-      const tpl = gameString(`summary.gated.${when}`, tr('sheet.fallback.gated', { when: GATE_NAMES[when], text: '{text}' }));
-      const wrap = raw => tpl.replace('{text}', raw);
-      const bs = base && (base.gated.get(when)?.sums || new Map());
       for (const s of g.sums.values()) push(s, wrap, bs);
       if (base) pushGone(bs, g.sums, wrap);
     }

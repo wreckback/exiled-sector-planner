@@ -180,7 +180,7 @@ The planner ships no images. Click **Show mod art** in the top bar and choose th
    - Volumes built around other mods can be hidden under **Optional Volumes** in Optional rules, as in the mod settings.
 5. **Read the results:**
    - The summary panel (S) totals every effect for the hull size you pick. It also shows affinity totals and the threshold bonuses they unlock.
-   - The **Stats** tab shows the same effects the way the game's stat sheet does: its sections in its order (Progression, Durability, Shields, Phase Cloak, Flux, Weapons, Strikecraft, Mobility, Ship System, Fleet and Battle, Combat Readiness, Logistics, Mechanics), each effect in the section the game puts it in, with the game's wording for temporary and gated effects. Hover a line to see its sources (each node or affinity step and how much it adds).
+   - The **Stats** tab shows the same effects the way the game's stat sheet does: its sections in its order (Progression, Durability, Shields, Phase Cloak, Flux, Weapons, Strikecraft, Mobility, Ship System, Fleet and Battle, Combat Readiness, Logistics, Mechanics), each effect in the section the game puts it in, with the game's wording for temporary effects. Hover a line to see its sources (each node or affinity step and how much it adds).
      - **Full Sheet** opens it like the game's full stat sheet, laid out in as many columns as fit: the game's colours in the dark theme, the same layout in light colours in the light theme. **Side Panel**, Close or Esc goes back.
      - The planner has no real ship, so the game's stat rows with base and modified values (armor 1000 to 1200 and so on) aren't shown, only the effect lines. Granted hull mods and text-only effects stay on the Effects tab, as the game doesn't list them in its sheet either.
      - Nodes whose effects only last a while after deployment (Knight's Charge, Temporary Maneuverability) are shown separately, "For the first N seconds after deployment", on both tabs.
@@ -272,14 +272,13 @@ Click an allocated subroutine socket. The picker shows two headers, **Subroutine
 | Subroutine | What the planner does |
 |---|---|
 | **Root Conduit** | +5 to one affinity for every allocated node on the route from your root to its socket. The route is drawn in that affinity's colour. Its affinity is rolled per item, so pick the one yours shows. |
-| **Empty Shell Axion** | Small nodes in its radius grant nothing. The socket gives +1 to every affinity for each small node in the radius, allocated or not. |
-| **Phoenix Ash Archive / P-Space Lattice** | Allocated nodes in the radius only apply below 50% hull or while phased, at 3×. Only effects read live in combat survive, so affinity and similar effects are lost. The summary lists these separately under their condition. |
+| **Empty Shell Axion** | Small nodes in its radius grant nothing. The socket gives +3 to every affinity for each small node in the radius, allocated or not. |
 | **Contraband Modspec Cache** | Allocates 1 to 3 notables for free: no path, no node slot. Its notables are rolled per item, so add the ones yours shows in the socket's picker. |
 | **Doctrine archives** | The radius is drawn, and tooltips list what the archive can do to each node: Augment's possible lines with their ranges, Rewrite's possible replacements. The actual result is rolled from a hidden per-item seed, so it isn't in the totals. |
 
 - Radiuses are drawn as dashed circles. Hover a node to see how a subroutine affects it.
 - **Subroutines** in the summary says what each one does right now.
-- Subroutines the mod no longer drops (rarity 0 in its data, currently Phoenix Ash Archive and P-Space Lattice) are marked unobtainable in the picker, the socket tooltip and the summary. You can still socket them, for copies you already own.
+- Subroutines the mod no longer drops (rarity 0 in its data; none since mod 0.14.0, which removed Phoenix Ash Archive and P-Space Lattice) are marked unobtainable in the picker, the socket tooltip and the summary. You can still socket them, for copies you already own.
 - Templates and codes don't hold subroutines, as in game.
 - **Not modelled:** a granted notable that touches your allocated tree doesn't count as a neighbour for further allocation, though in game it does. Corruption implicits are also not modelled.
 

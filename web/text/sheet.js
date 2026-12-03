@@ -21,6 +21,4 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     "sheet.fallback.sources": "Sources",
     // {seconds} and {text} are filled in by the planner.
     "sheet.fallback.forFirst": "For the first {seconds} seconds after deployment: {text}",
-    // Fallback for the mod's summary.gated.*: {when} is the gate condition (names.js), {text} the effect.
-    "sheet.fallback.gated": "{when}: {text}",
 });

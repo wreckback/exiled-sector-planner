@@ -326,7 +326,7 @@ window.TEXT_BASELINE_RUN = async () => {
     await step('A · close picker', () => key('Escape'));
     for (const id of nearest((x) => node(x).volume === node(exitA).volume && tierOf(x) === 'NOTABLE', 2)) await step(`A · allocate ${id}`, () => P.allocate(id));
     // Subroutines in the other sockets, one of each kind, through the picker.
-    const kinds = ['root_conduit', 'unique_empty_shell_axion', 'doctrine_archive_tritachyon', 'contraband_modspec_cache', 'unique_phoenix_ash_archive'];
+    const kinds = ['root_conduit', 'unique_empty_shell_axion', 'doctrine_archive_tritachyon', 'contraband_modspec_cache', 'unique_might_of_the_meek'];
     for (let i = 0; i < kinds.length && i + 1 < sockets.length; i++) {
         const s = sockets[i + 1];
         if (!P.state.alloc.has(s)) await step(`A · allocate ${s}`, () => P.allocate(s));
@@ -360,13 +360,13 @@ window.TEXT_BASELINE_RUN = async () => {
     shot('A · cache grant states', 'picker');
     await step('A · close picker', () => key('Escape'));
     await step('A · show the volume again', () => P.setVolumeShown((D.optionalVolumes || []).find((g) => g.volumes.includes(node(hiddenNotable).volume)).id, true));
-    // A second cache granting the same notable (if the limit allows it), then the Phoenix archive back in its socket.
-    const phoenixSocket = sockets[5];
-    await step('A · second cache', () => { P.socketSub(phoenixSocket, 'contraband_modspec_cache'); P.setGrants(phoenixSocket, (P.state.subs.get(cacheSocket)?.grants || []).slice(0, 1)); });
-    await step('A · second cache picker', () => { clickNode(phoenixSocket); click(inPicker('[data-section="sub"]')); });
+    // A second cache granting the same notable (if the limit allows it), then the unique back in its socket.
+    const uniqueSocket = sockets[5];
+    await step('A · second cache', () => { P.socketSub(uniqueSocket, 'contraband_modspec_cache'); P.setGrants(uniqueSocket, (P.state.subs.get(cacheSocket)?.grants || []).slice(0, 1)); });
+    await step('A · second cache picker', () => { clickNode(uniqueSocket); click(inPicker('[data-section="sub"]')); });
     shot('A · second cache', 'picker');
     await step('A · close picker', () => key('Escape'));
-    await step('A · phoenix back', () => P.socketSub(phoenixSocket, 'unique_phoenix_ash_archive'));
+    await step('A · unique back', () => P.socketSub(uniqueSocket, 'unique_might_of_the_meek'));
     // Affinity nodes with each option, then a few integrated.
     const affs = nearest(isAffinity, 3);
     for (let i = 0; i < affs.length; i++) {

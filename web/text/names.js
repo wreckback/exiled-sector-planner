@@ -60,15 +60,6 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     "name.hull.cruiser.plural": "cruisers",
     "name.hull.capital.plural": "capitals",
 
-    // When a gating subroutine (Phoenix Ash Archive, P-Space Lattice) lets the nodes in its radius work: as a heading,
-    // and inside a sentence.
-    "name.gate.phased": "While phased",
-    "name.gate.lowHull": "Below 50% hull",
-    "name.gate.systemActive": "While the ship system is active",
-    "name.gate.phased.inSentence": "while phased",
-    "name.gate.lowHull.inSentence": "below 50% hull",
-    "name.gate.systemActive.inSentence": "while the ship system is active",
-
     // The summary panel's Effects tab groups totals under these headings.
     "name.group.affinity": "Affinity",
     "name.group.strikeCraft": "Strike craft",
@@ -147,9 +138,6 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     "label.subKind.doctrine.augment": "Doctrine (augments nodes in {radius})",
     "label.subKind.conduit": "Affinity for each node between the root and its socket",
     "label.subKind.cache": "Allocates 1 to 3 notables for free",
-    // e.g. Gates nodes in a medium radius: while phased, ×3
-    //      ({when} is one of the gate conditions above, inside a sentence)
-    "label.subKind.gate": "Gates nodes in {radius}: {when}, ×{strength}",
     // e.g. Silences small nodes in an extra large radius for affinity
     "label.subKind.shell": "Silences small nodes in {radius} for affinity",
     // Subroutines no drop gives any more (rarity 0); still socketable for copies already owned.

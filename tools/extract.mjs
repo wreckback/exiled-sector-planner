@@ -543,7 +543,8 @@ for (const f of javaFiles.filter((x) => lower(x.name).endsWith('skilleffect.java
         }
         // Effects that refuse allocation on some ships (shield type, phase hull, base armor, wings). app.js words each one.
         if (/\bblockAllocationReason\s*\(\s*ShipFacts/i.test(body)) info.blocks = true;
-        // Read live in combat (StatTarget.liveStat/liveBonus): only these survive a gating subroutine (supportsTemporaryGating).
+        // Read live in combat (StatTarget.liveStat/liveBonus), the mod's supportsTemporaryGating. app.js used it for the gating
+        // subroutines, which mod 0.14.0 removed; kept, since update.mjs follows it and the mod still gates effects this way.
         if (!/\b(ConditionalStatEffect|DerivedStatEffect|listener|flag)\s*\(/i.test(body)) {
             if (/\blive(Stat|Bonus)\(/i.test(body)) info.live = true;
             else {
@@ -796,7 +797,7 @@ else warn('  ! no optional volume toggles found (VolumeToggles / SkillTreeSettin
 
 // UI strings the planner reuses.
 const uiPrefixes = ['ui.node.', 'tier.', 'node.block.', 'node.requires.', 'socketable.anchor.gate.', 'socketable.doctrine.', 'socketable.radius',
-    'socketable.rootConduit.', 'subroutine.grant.', 'ui.stats.group.', 'summary.gated.', 'node.integration.'];
+    'socketable.rootConduit.', 'subroutine.grant.', 'ui.stats.group.', 'node.integration.'];
 const uiKeys = ['settings.volumes.header', 'settings.volumes.about', 'summary.forFirst', 'ui.stats.expand', 'ui.stats.collapse', 'ui.stats.nodes', 'ui.stats.breakdown.heading'];
 for (const [k, v] of strings) {
     if (uiPrefixes.some((p) => startsCaseless(k, p)) || inCaseless(k, uiKeys)) neededStrings.set(k, v);
