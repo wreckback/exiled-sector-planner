@@ -27,6 +27,7 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     "ship.charges.label": "System uses charges",
     "ship.modules.label": "Has station modules",
     "ship.wings.label": "Only built-in fighter wings",
+    "ship.concord.label": "Has a Phase Concord",
 
     // Installed Hullmods
     "ship.hullmodsHeading": "Installed Hullmods",

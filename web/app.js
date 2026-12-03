@@ -100,6 +100,7 @@
     REDACTED: tr('name.volume.REDACTED'), tania: tr('name.volume.tania'), stargazer: tr('name.volume.stargazer'), omega: tr('name.volume.omega'),
     abyss: tr('name.volume.abyss'), nightcross: tr('name.volume.nightcross'), kesteven: tr('name.volume.kesteven'),
     exotech: tr('name.volume.exotech'), enigma: tr('name.volume.enigma'), domain_drones: tr('name.volume.domain_drones'),
+    ix_battlegroup: tr('name.volume.ix_battlegroup'), melodic: tr('name.volume.melodic'), dustkeeper: tr('name.volume.dustkeeper'),
   };
   const STAR_COLOURS = {
     star_yellow: '#fff2b8', star_orange: '#ffc27a', star_red: '#ff7a5c', star_blue: '#9cc4ff', star_white: '#f4f8ff',
@@ -659,9 +660,9 @@
   // another's, via hullmod_conflicts.csv) and the logistics limit (LogisticsNodes). Facts about the actual ship and the
   // campaign come from the Ship rules dialog; anything left unset there isn't checked.
   const SHIELDS = { FRONT: tr('ship.shield.front'), OMNI: tr('ship.shield.omni'), NONE: tr('ship.shield.none'), PHASE: tr('ship.shield.phase') };
-  const TRI_FACTS = ['civilian', 'charges', 'modules', 'builtInWings'];
+  const TRI_FACTS = ['civilian', 'charges', 'modules', 'builtInWings', 'phaseConcord'];
   function blankShip() {
-    return { shield: null, armor: null, civilian: null, charges: null, modules: null, builtInWings: null,
+    return { shield: null, armor: null, civilian: null, charges: null, modules: null, builtInWings: null, phaseConcord: null,
       hullMods: new Set(), extraLogistics: 0, lockedGates: new Set(), lockedTypes: new Set(), integCost: 'EXPONENTIAL' };
   }
   state.ship = blankShip();
@@ -748,12 +749,15 @@
     },
     REMOVE_ALL_FIGHTER_BAYS: () => state.ship.builtInWings === false ? blockText('node.block.builtInWingsOnly', tr('rule.fallback.builtInWings')) : null,
   };
+  // Secrets of the Frontier's Phase Concords (SecretsOfTheFrontierCompat.PHASE_CONCORD_HULL_MOD_IDS), built into the hull.
+  const PHASE_CONCORD_HULL_MODS = ['sotf_sierrasconcord', 'sotf_eidolonsconcord', 'sotf_sirensconcord'];
   function hullRequirementUnmet(tag) {
     const sh = state.ship;
     const unmet = tag === 'req_civilian_hull' ? (sh.civilian === false && !sh.hullMods.has('civgrade'))
       : tag === 'req_non_phase_hull' ? sh.shield === 'PHASE'
       : tag === 'req_system_charges' ? sh.charges === false
-      : tag === 'req_modules' ? sh.modules === false : false;
+      : tag === 'req_modules' ? sh.modules === false
+      : tag === 'req_phase_concord' ? sh.phaseConcord === false && !PHASE_CONCORD_HULL_MODS.some(h => sh.hullMods.has(h)) : false;
     return unmet ? blockText('node.requires.' + tag, tr('rule.fallback.requires', { requirement: requirementName(tag) })) : null;
   }
   const HULL_SIZE_NAMES = { FRIGATE: tr('name.hull.frigate.plural'), DESTROYER: tr('name.hull.destroyer.plural'), CRUISER: tr('name.hull.cruiser.plural'), CAPITAL_SHIP: tr('name.hull.capital.plural') };
@@ -863,8 +867,11 @@
   }
   const RADIUS_TIERS = new Set(['SMALL', 'NOTABLE', 'KEYSTONE']);
   const subLine = (def, effect) => (def.lines || []).find(l => l.effect === effect);
-  // Notables a modspec cache can hold: NOTABLE, not a choice node, anywhere in the tree (ModspecCaches.rollableNodeIds).
-  const grantableNodes = nodes.filter(n => n.tier === 'NOTABLE' && !isChoice(n));
+  // The research station (mod 0.14.0): the station node and its subsystems (ResearchStationNodes.isStationNode).
+  const isStationNode = n => n.type.id === 'ai_subsystem_integration' || (n.type.tags || []).includes('station_subsystem');
+  // Notables a modspec cache can hold: NOTABLE, not a choice node, not the research station, anywhere in the tree
+  // (ModspecCaches.isGrantable).
+  const grantableNodes = nodes.filter(n => n.tier === 'NOTABLE' && !isChoice(n) && !isStationNode(n));
 
   // What the socketed subroutines do with the current build. Cached per change (cleared in changed()).
   let subCache = null;
@@ -1558,6 +1565,14 @@
       if (shell) for (const k of AFFINITY_KEYS) add(k, shell.max * (sc.shellCount.get(a.socket.id) || 0), 'node', sums, a.def.name);
     }
     if (sc.conduit && sc.conduit.count) add(sc.conduit.aff, 5 * sc.conduit.count, 'node', sums, sc.conduit.def.name);
+    // AffinitySteps.totals: LOW_TECH/MIDLINE/HIGH_TECH_AFFINITY_PERCENT raise that affinity's permanent total (all of it,
+    // sockets included), each source credited with its share. Temporary nodes don't count, as in game.
+    for (const k of Object.keys(D.affinitySteps || {})) {
+      const pct = sums.get(k.replace(/_FLAT$/, '_PERCENT')), base = sums.get(k)?.magnitude || 0;
+      if (!pct || !base) continue;
+      const scale = Math.max(0, 1 + pct.magnitude / 100) - 1;
+      for (const [name, share] of pct.by) add(k, pct.magnitude ? base * scale * share / pct.magnitude : 0, 'node', sums, name, pct.integ.has(name));
+    }
     const aff = {};
     for (const k of Object.keys(D.affinitySteps || {})) aff[k] = sums.get(k)?.magnitude || 0;
     const affBonuses = [];

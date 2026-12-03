@@ -45,6 +45,9 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     "name.volume.exotech": "Exotech",
     "name.volume.enigma": "Enigma",
     "name.volume.domain_drones": "Explorarium",
+    "name.volume.ix_battlegroup": "IX Battlegroup",
+    "name.volume.melodic": "Melodic",
+    "name.volume.dustkeeper": "Dustkeeper",
 
     // Hull sizes: on their own, inside a sentence ("on a cruiser"), and as a plural ("Not on frigates").
     "name.hull.frigate": "Frigate",
@@ -91,6 +94,7 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     "name.requirement.req_non_phase_hull": "Non phase hull",
     "name.requirement.req_omni_shield": "Omni shield",
     "name.requirement.req_phase": "Phase",
+    "name.requirement.req_phase_concord": "Phase Concord",
     "name.requirement.req_shields": "Shields",
     "name.requirement.req_strikecraft_bays": "Strikecraft bays",
     "name.requirement.req_system_charges": "System charges",
