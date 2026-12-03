@@ -96,7 +96,8 @@ const javaByBase = (base) => javaFile((f) => lower(f.base) === lower(base));
 // Numeric constants: NAME = 12.5f;  keyed both as NAME and Class.NAME
 const constants = new Map();
 const stringConstants = new Map();
-const classText = new Map();   // class name -> source, for following description helpers into other classes
+const recordConstants = new Map(); // NAME.component and Class.NAME.component -> number, from record constants
+const classText = new Map();  // class name -> source, for following description helpers into other classes
 const hullTables = new Map();  // HullSizeTable constants: NAME and Class.NAME -> [fighter, frigate, destroyer, cruiser, capital, otherwise]
 for (const f of javaFiles) {
     const text = readText(f.full);
@@ -111,10 +112,41 @@ for (const f of javaFiles) {
         constants.set(`${cls}.${m[1]}`, v);
         if (!constants.has(m[1])) constants.set(m[1], v);
     }
+    // Constants that are arithmetic on plain numbers (MEDIUM_DAMAGE_SHARE = 2f / 3f), evaluated here.
+    for (const m of allMatches(text, /\b(?:static\s+)?final\s+(?:int|float|double|long)\s+([A-Z][A-Z0-9_]*)\s*=\s*([0-9.fFdDlL\s+\-*/()]+?)\s*;/gm)) {
+        if (constants.has(`${cls}.${m[1]}`) || !/[+\-*/]/.test(m[2].trim().replace(/^-/, ''))) continue;
+        const expr = m[2].replace(/(\d+(?:\.\d+)?)[fFdDlL]\b/g, '$1');
+        if (!/^[0-9.\s+\-*/()]+$/.test(expr)) continue;
+        const v = new Function(`return (${expr});`)();
+        if (!Number.isFinite(v)) continue;
+        constants.set(`${cls}.${m[1]}`, v);
+        if (!constants.has(m[1])) constants.set(m[1], v);
+    }
+    // Record constants built from plain numbers (UNSTEADY = new Timings(3f, 9f, 3f, 6f)): each component is kept as
+    // NAME.component and Class.NAME.component, for `timings.holdSeconds()` in a description (see getDescriptionArgs).
+    for (const r of allMatches(text, /\brecord\s+(\w+)\s*\(([^)]*)\)/g)) {
+        const comps = splitTopLevel(r[2]).map((c) => c.split(/\s+/).at(-1));
+        for (const m of allMatches(text, new RegExp(String.raw`\bstatic\s+final\s+${r[1]}\s+([A-Z][A-Z0-9_]*)\s*=\s*new\s+${r[1]}\s*\(([^)]*)\)\s*;`, 'g'))) {
+            const vals = splitTopLevel(m[2]).map((v) => v.trim().replace(/[fFdDlL]$/, ''));
+            if (vals.length !== comps.length || !vals.every((v) => /^-?[0-9]+(?:\.[0-9]+)?$/.test(v))) continue;
+            comps.forEach((c, k) => {
+                recordConstants.set(`${cls}.${m[1]}.${c}`, toDouble(vals[k]));
+                if (!recordConstants.has(`${m[1]}.${c}`)) recordConstants.set(`${m[1]}.${c}`, toDouble(vals[k]));
+            });
+        }
+    }
     for (const m of allMatches(text, /\bstatic\s+final\s+String\s+([A-Z][A-Z0-9_]*)\s*=\s*"((?:stat|subject)\.[A-Za-z0-9_.]+)"\s*;/gm)) {
         stringConstants.set(`${cls}.${m[1]}`, m[2]);
         stringConstants.set(m[1], m[2]);
     }
+}
+// A class's superclass, for helpers a listener inherits (AuxiliaryScreenListener.range calls AuraSourceListener's
+// scaledAuraRange without naming it).
+const superOf = (cls) => /\bclass\s+\w+(?:<[^>]*>)?\s+extends\s+(\w+)/.exec(classText.get(cls) ?? '')?.[1] ?? null;
+function classChain(cls) {
+    const chain = [];
+    for (let c = cls; c && classText.has(c) && !chain.includes(c) && chain.length < 6; c = superOf(c)) chain.push(c);
+    return chain;
 }
 
 // Calls to small numeric helpers, Owner.method(args) whose body is just `return <expr>;` (e.g.
@@ -132,25 +164,50 @@ function inlineHelperCalls(text, cls, depth) {
         const m = allMatches(e, /(?:\b([A-Z]\w*)\.)?\b([a-z]\w*)\s*\(/g)
             .find((x) => x[1] !== 'Math' && !(x[1] === undefined && mathCalls.includes(x[2])));
         if (!m) return e;
-        const owner = m[1] ?? cls;
         const open = m.index + m[0].length - 1;
         const close = findClose(e, open);
-        const src = classText.get(owner);
-        if (close < 0 || !src || depth >= 4) return null;
-        const args = splitTopLevel(e.slice(open + 1, close))
+        // Owner.method( looks in Owner, method( in this class; either way also in the superclasses (inherited helpers).
+        const owners = classChain(m[1] ?? cls);
+        if (close < 0 || !owners.length || depth >= 4) return null;
+        const rawArgs = splitTopLevel(e.slice(open + 1, close));
+        // An enum constant argument (HullSize.FRIGATE): a helper that answers with a switch on it
+        // (SoulStealerListener.killMultiple: case FRIGATE -> 1; ...) gives that case's value.
+        const enumArg = rawArgs.length === 1 ? /^(?:\w+\.)?([A-Z][A-Z0-9_]*)$/.exec(rawArgs[0]) : null;
+        if (enumArg && !constants.has(rawArgs[0]) && !constants.has(enumArg[1])) {
+            let value = null;
+            for (const owner of owners) {
+                const sw = new RegExp(String.raw`\bstatic\s+(?:float|int|double|long)\s+${m[2]}\s*\(\s*(?:final\s+)?\w+\s+(\w+)\s*\)\s*\{\s*return\s+switch\s*\(\s*(\w+)\s*\)\s*\{([^{}]*)\}\s*;\s*\}`).exec(classText.get(owner));
+                if (!sw || sw[1] !== sw[2]) continue;
+                let fallback = null;
+                for (const c of allMatches(sw[3], /\b(?:case\s+([A-Z0-9_,\s]+?)|default)\s*->\s*([^;]+);/g)) {
+                    const v = resolveExpression(c[2], owner, depth + 1);
+                    if (c[1] === undefined) fallback = v;
+                    else if (c[1].split(',').map((x) => x.trim()).includes(enumArg[1])) { value = v; break; }
+                }
+                value ??= fallback;
+                if (value !== null) break;
+            }
+            if (value === null) return null;
+            e = `${e.slice(0, m.index)}(${value})${e.slice(close + 1)}`;
+            continue;
+        }
+        const args = rawArgs
             .map((a) => (/^\(?\s*(context|__context__)\s*\)?$/.test(a) ? NoContext : resolveExpression(a, cls, depth + 1)));
         if (args.includes(null)) return null;
         // The overload with matching parameters (numbers, or a DescribeContext for the marker) and one return statement.
         const defRe = new RegExp(String.raw`\bstatic\s+(?:float|int|double|long)\s+${m[2]}\s*\(([^)]*)\)\s*\{\s*return\s+([^;]+);\s*\}`, 'g');
         let inlined = null;
-        for (const def of allMatches(src, defRe)) {
-            const params = splitTopLevel(def[1]);
-            const fits = params.length === args.length && params.every((p, k) => (args[k] === NoContext
-                ? /^(?:final\s+)?DescribeContext\s+\w+$/.test(p) : /^(?:final\s+)?(?:float|int|double|long)\s+\w+$/.test(p)));
-            if (!fits) continue;
-            let body = def[2];
-            params.forEach((p, k) => { body = body.replace(wordRe(p.split(/\s+/).at(-1)), () => (args[k] === NoContext ? NoContext : `(${args[k]})`)); });
-            inlined = resolveExpression(body, owner, depth + 1);
+        for (const owner of owners) {
+            for (const def of allMatches(classText.get(owner), defRe)) {
+                const params = splitTopLevel(def[1]);
+                const fits = params.length === args.length && params.every((p, k) => (args[k] === NoContext
+                    ? /^(?:final\s+)?DescribeContext\s+\w+$/.test(p) : /^(?:final\s+)?(?:float|int|double|long)\s+\w+$/.test(p)));
+                if (!fits) continue;
+                let body = def[2];
+                params.forEach((p, k) => { body = body.replace(wordRe(p.split(/\s+/).at(-1)), () => (args[k] === NoContext ? NoContext : `(${args[k]})`)); });
+                inlined = resolveExpression(body, owner, depth + 1);
+                if (inlined) break;
+            }
             if (inlined) break;
         }
         if (!inlined) return null;
@@ -225,6 +282,15 @@ const skipCalls = /^(msg|arg|styled|templated|signed|text|format|of|valueOf|get|
 const skipOwners = ['EffectText', 'Translation', 'Math', 'String', 'List', 'Map', 'NumberText'];
 function getDescriptionArgs(body, cls, params, depth) {
     const out = new Map();
+    // A local naming a record constant (Timings timings = UnstableShieldsListener.UNSTEADY;): its accessor calls
+    // (timings.holdSeconds()) become the constant's numbers.
+    for (const v of allMatches(body, /\b[\w.]+\s+(\w+)\s*=\s*(?:(\w+)\.)?([A-Z][A-Z0-9_]*)\s*;/g)) {
+        const key = v[2] !== undefined ? `${v[2]}.${v[3]}` : `${cls}.${v[3]}`;
+        body = body.replace(new RegExp(String.raw`\b${v[1]}\.(\w+)\(\s*\)`, 'g'), (call, comp) => {
+            const n = recordConstants.get(`${key}.${comp}`) ?? recordConstants.get(`${v[3]}.${comp}`);
+            return n === undefined ? call : numText(n);
+        });
+    }
     // Local numbers the args use (int riftsPerSeries = Listener.riftsPerSeries(...); ... .arg("count", riftsPerSeries)).
     const locals = new Map(params);
     for (const v of allMatches(body, /\b(?:final\s+)?(?:int|float|double|long)\s+(\w+)\s*=\s*([^;]+);/g)) {
@@ -232,6 +298,15 @@ function getDescriptionArgs(body, cls, params, depth) {
         if (r) locals.set(v[1], r);
     }
     for (const a of allMatches(body, /\.arg\(\s*"(\w+)"\s*,\s*((?:[^()]|\((?:[^()]|\([^()]*\))*\))+)\)/g)) {
+        // AuraHullScale.values(x): the game's "a/b/c/d" list of x times each hull size's multiplier (MULTS, frigate to
+        // capital), rounded to hundredths like join(...) in app.js. Reserving auras scale this way since mod 0.14.0.
+        const aura = /^\s*AuraHullScale\.values\((.+)\)\s*$/s.exec(a[2]);
+        const mults = hullTables.get('AuraHullScale.MULTS');
+        if (aura && mults) {
+            const inner = resolveExpression(substituteParams(aura[1], locals), cls);
+            if (inner && !out.has(a[1])) out.set(a[1], `join(${mults.slice(1, 5).map((m) => `(${inner}) * ${numText(m)}`).join(', ')})`);
+            continue;
+        }
         const r = resolveExpression(substituteParams(a[2], locals), cls);
         if (r && !out.has(a[1])) out.set(a[1], r);
     }
