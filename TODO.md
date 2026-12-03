@@ -1,3 +1,29 @@
+# Now: sync to mod 0.14.0-alpha (2026-12-03)
+
+The mod released 0.13.1-alpha (2026-11-24) and 0.14.0-alpha (2026-12-01); the `Mod sync` workflow opened issues #3 and #4 for them (close both once 0.14.0 is released). The planner goes straight to 0.14.0. The 32 changed rule files were reviewed against 0.13.0 (`913dc00c`..`edc04baf`) on 2026-12-03. Work on `development`, in this order:
+
+1. ~~**Extractor fixes, then the sync.**~~ (done 2026-12-03, `694583d` and `e67f1d7`: the 6 effects shown as `?`, plus the 1/2/3/4 hull scaling of reserving auras, `AuraHullScale.values`, which `update.mjs` can't flag; see `TOOLS.md`.)
+2. **Remove the gated subroutines.** Phoenix Ash Archive and P-Space Lattice are gone, with `GatedSubroutines` and the gated groups of the summary and stat sheet (`EffectContribution.gate`, `summary.gated.*`). Remove `GATE_OF`, `sc.gated`, the gated totals and their panel, sheet and tooltip text; drop those items from loaded builds. Update the scenario in `tools/lib/text-baseline-page.js` that sockets `unique_phoenix_ash_archive`.
+3. **Might of the Meek and Leap of Logic** (`RadiusUniques`, extra-large radius).
+   - Might of the Meek: notables in its radius grant nothing; small nodes in it get +100% effect (only effects with a stat mode, `RadiusUniques.boosted`; boosts from several items add up).
+   - Leap of Logic: nodes in its radius, except roots and wormhole exits, can be allocated without a connection (`AllocationCheck.isConnected` via `entersFreely`). Affects `pathTo`, `findPath`, `removalSet`.
+   - Empty Shell silencing now goes through the same shaping (the first item wins per node); its affinity is 3 per node in the data.
+   - Add `RadiusUniques`, `ChaoticCopies`, `ResearchStationNodes`, `ResearchStationAccess`, `HullRequirement`, `ShipRequirement` and `HullForms` to `update.mjs`'s `rulePattern`, and drop `GatedSubroutines`.
+4. **Node rules, affinity and names.**
+   - `req_phase_concord`: a new hull requirement that blocks (4 types; `HullRequirement`, Secrets of the Frontier's phase concord); needs a Ship tab fact and `name.requirement.req_phase_concord` (text check warning). `req_no_phase`: a new ship tag, tooltip only.
+   - Affinity percentage boosts: `AffinitySteps.totals` raises each tech's affinity by `LOW_TECH/MIDLINE/HIGH_TECH_AFFINITY_PERCENT` (8 uses). The planner never applied them, the low-tech one included (user's choice 2026-12-03: apply them).
+   - Names for the new volumes (`ix_battlegroup`, `melodic`, `dustkeeper`) and the two new optional volume toggles (IX Battlegroup; Secrets of the Frontier).
+   - Smaller: research station nodes aren't Modspec Cache grants; allocated nodes are never hidden by gates (`NodeGates.isUnseen`/`isConcealed`); story-only wormhole anchors (`story_only`); the summary's flux reserved by auras (`FluxReservation`, optional).
+5. **Research station, full model** (user's choice 2026-12-03). One station node (`ai_subsystem_integration_1`, type `ai_subsystem_integration`) and 15 unlinked subsystem nodes (tag `station_subsystem`) in a ring below the core. Needs Emergent Threats (`EmergentThreats_Vice`). In game, clicking the station boards it (a zoomed view on the tree screen, like the Exoship); the planner draws it where the data puts it.
+   - Ship tab setting for access (`ResearchStationAccess`): not available (no Emergent Threats, an "abomination" hull, or the AI Subsystem Integration blueprint not known by the player), free (a hull Emergent Threats says takes adaptive subsystems, or an automated ship with the blueprint), or by integration (any other ship with the blueprint).
+   - Free: active once a root is chosen. By integration: integrate the station (Alt+click / I); it costs the next integration and counts toward later costs (`ResearchStationNodes.countsAsIntegration`). Only the station is integrable, not the subsystems.
+   - While active, one subsystem can be chosen; choosing another replaces it. The station and subsystem are granted nodes: they don't use node slots (`usedNodeSlots`).
+   - Never reached by paths (`Refusal.STATION_SUBSYSTEM`), outside every radius (`NodeRadiusCache.isExcluded`), left out of templates (`TemplateCapture`) and cache grants.
+   - Hull forms: with `rat_abyssal_grid` or `rat_raphaels_grace` in the Ship tab's hull mods, Adaptive Entropy Projector becomes Abyssal Entropy Projector (`HullForms`).
+   - Saved in the build JSON, with undo; text from the mod's `node.researchStation.*` strings where they fit.
+6. **Chaotic Archive, described only** (user's choice 2026-12-03; computing the copies from the seed is in Later). Mark the notables in its radius as "becomes a copy of another notable". It shares the doctrine's one-per-ship limit and the doctrine layer (the first allocated socket holding either wins).
+7. Then: `text-check`, a baseline run, CHANGELOG, release, close #3 and #4.
+
 # Now: decide where the mod checkout lives
 
 Inside the planner folder or beside it. Check how the other work environment has it laid out first. Then make the tools' default `--mod-root`, the README and `CLAUDE.md` match.
