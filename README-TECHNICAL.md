@@ -284,6 +284,16 @@ Click an allocated subroutine socket. The picker shows two headers, **Subroutine
 - Templates and codes don't hold subroutines, as in game.
 - **Not modelled:** a granted notable that touches your allocated tree doesn't count as a neighbour for further allocation, though in game it does. Corruption implicits are also not modelled.
 
+## Research station
+
+With Emergent Threats, the core has a research station below the root ring: AI Subsystem Integration and 15 adaptive subsystems around it. In game you board it from the tree screen; here they're drawn where the mod places them.
+
+- **Research station** in the Ship tab says how this ship gets it: **Free** (a hull Emergent Threats fits adaptive subsystems to, or an automated ship once you know the AI Subsystem Integration blueprint), **By integration** (any other ship with the blueprint) or **Not available**. Not set counts as by integration.
+- **By integration:** click the station (or Alt+click it, or hover it and press I) to integrate it. It costs story points like any integration and counts toward the next one's cost. Click it again to take the integration back.
+- **Choosing a subsystem:** while the station is active (free, or integrated), click a subsystem to choose it; choosing another replaces it, and clicking the chosen one (or right-clicking it) clears it. The node rules still apply: a subsystem whose hullmod clashes with one you listed, or with an allocated node, is refused.
+- The station and the chosen subsystem give their effects for free: no path and no node slot. They aren't in templates or codes, aren't in any subroutine's radius and can't be held by a modspec cache, as in game. A chosen subsystem stays chosen when the station goes inactive (it then gives nothing); the game drops it.
+- With Abyssal Grid or Raphael's Grace (Random Assortment of Things) in the Ship tab's hullmods, Adaptive Entropy Projector becomes Abyssal Entropy Projector, as in game.
+
 ## Integrated nodes
 
 In game (mod 0.12.0+) you spend story points to integrate an allocated notable or keystone on one ship, like building in an s-mod. An integrated node uses its integrated effects instead of its normal ones. Each further integration on a ship costs more, by the mod's LunaLib setting Integration Story Point Cost: Exponential (the default since mod 0.12.4) costs 1, 2, 4, 8… story points, so 3 integrations cost 7; Additive costs 1, 2, 3… (3 cost 6); Static costs 2 each. Pick yours under **Integration cost** in Optional rules. In the planner they're free to add and take back; the story points are only shown.

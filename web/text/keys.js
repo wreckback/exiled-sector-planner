@@ -49,6 +49,8 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     "keys.waypoint": "Add it as the next waypoint, or drop it if it already is one. The next node allocation then goes through the waypoints in order (the shortest legal path from each waypoint to the next). Can force a longer, specific route. <kbd>Esc</kbd> clears waypoints",
     "keys.altIntegrate.keys": "<kbd>Alt</kbd>+click an allocated notable or keystone <muted>(<kbd>Option</kbd>+click on Mac)</muted>",
     "keys.altIntegrate": "Integrate / Remove Integration. Works in summary and list view",
+    "keys.station.keys": "Click the research station or one of its subsystems",
+    "keys.station": "Integrate the station / take it back (when the Ship tab's Research station is by integration); choose a subsystem / clear it",
     "keys.rightClick.keys": "Right-click an allocated node",
     "keys.rightClick": "Remove node",
     "keys.rightRoot.keys": "Right-click your starting root",

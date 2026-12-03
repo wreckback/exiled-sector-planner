@@ -83,6 +83,20 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     "tooltip.doctrine.lineJoin": " and ",
     // e.g. On the Root Conduit's route: +5 High Tech affinity.
     "tooltip.conduitRoute": "On the Root Conduit's route: +5 {affinity} affinity.",
+    // The research station and its subsystems.
+    // Used only when the mod's own wording (node.researchStation.allows, .selectHint, .subsystemInactive) is missing.
+    "tooltip.station.allows": "Allows one adaptive subsystem to be chosen for free.",
+    "tooltip.station.selectHint": "Click to choose this subsystem for free. Only one can be chosen at a time.",
+    "tooltip.station.needsIntegration": "Requires AI Subsystem Integration to be integrated.",
+    "tooltip.station.free": "Free on this ship (Ship tab: Research station), and doesn't count toward integrations.",
+    "tooltip.station.none": "Not available on this ship (Ship tab: Research station).",
+    // e.g. Click (or Alt+click, or I) to integrate it and choose a subsystem: 2 story points.
+    "tooltip.station.integrate": "Click (or Alt+click, or <kbd>I</kbd>) to integrate it and choose a subsystem: {points}.",
+    "tooltip.station.integrated": "Integrated: one subsystem can be chosen. Click to take the integration back.",
+    "tooltip.station.chosen": "Chosen subsystem (granted for free, no node slot). Click it again, or right-click it, to clear it.",
+    "tooltip.station.chosenInactive": "Chosen, but it grants nothing while the station isn't active.",
+    // e.g. Chosen, but the node rules refuse it: Already have Adaptive Emitter Diodes allocated.
+    "tooltip.station.refused": "Chosen, but the node rules refuse it: {reason}",
     // e.g. Allocated for free by the Contraband Modspec Cache (no path, no node slot). Change the cache's notables in its socket to free it.
     "tooltip.granted": "Allocated for free by the {item} (no path, no node slot). Change the cache's notables in its socket to free it.",
 

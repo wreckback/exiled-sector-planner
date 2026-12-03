@@ -184,6 +184,7 @@
     subs: new Map(),            // socketId -> { id: subroutine id, aff?: conduit affinity effect, grants?: [node ids] }
     template: null,             // { name, sig } of the template the build was loaded from or saved as (top bar)
     integrated: new Set(),      // integrated node ids (ShipSkillData.integratedNodeIds), see "integrated nodes" below
+    subsystem: null,            // the research station subsystem chosen (a node id), see "research station" below
   };
   const undoStack = [];
 
@@ -221,7 +222,13 @@
   }
   function effectiveType(n) {
     const opt = state.choice.get(n.id);
-    return opt && types.get(opt) ? types.get(opt) : n.type;
+    return opt && types.get(opt) ? types.get(opt) : hullForm(n.type);
+  }
+  // HullForms (mod 0.14.0): a type that becomes another on hulls with given hull mods (the Ship tab's Installed Hullmods).
+  const HULL_FORMS = { adaptive_entropy_projector: { hullMods: ['rat_abyssal_grid', 'rat_raphaels_grace'], type: 'abyssal_entropy_projector' } };
+  function hullForm(t) {
+    const f = HULL_FORMS[t.id];
+    return f && types.has(f.type) && f.hullMods.some(h => state.ship.hullMods.has(h)) ? types.get(f.type) : t;
   }
   function isChoice(n) { return Array.isArray(n.type.options) && n.type.options.length > 0; }
   function defaultOption(n) {
@@ -425,7 +432,7 @@
   function chooseRoot(n) {
     pushUndo();
     state.root = n.id;
-    state.alloc.clear(); state.choice.clear(); state.links.clear(); state.subs.clear(); state.integrated.clear(); state.template = null;
+    state.alloc.clear(); state.choice.clear(); state.links.clear(); state.subs.clear(); state.integrated.clear(); state.subsystem = null; state.template = null;
     waypoints = [];
     changed();
   }
@@ -580,7 +587,7 @@
   }
   function resetBuild() {
     pushUndo();
-    state.root = null; state.alloc.clear(); state.choice.clear(); state.links.clear(); state.subs.clear(); state.integrated.clear(); state.template = null;
+    state.root = null; state.alloc.clear(); state.choice.clear(); state.links.clear(); state.subs.clear(); state.integrated.clear(); state.subsystem = null; state.template = null;
     waypoints = [];
     changed();
   }
@@ -596,11 +603,14 @@
   try { keepIntegration = localStorage.getItem('esp.keepIntegration') === '1'; } catch { /* storage unavailable */ }
   let integPreview = false;
   const integrable = t => !!(t && t.integrated);
-  const canIntegrate = n => state.alloc.has(n.id) && integrable(effectiveType(n));
+  // The research station isn't allocated: it can be integrated when the ship's access is by integration
+  // (IntegratedNodes.canIntegrate, ResearchStationAccess.allowsIntegration).
+  const stationIntegrable = n => n === STATION && stationAccess() === 'INTEGRATION' && !!state.root;
+  const canIntegrate = n => (n === STATION ? stationIntegrable(n) : state.alloc.has(n.id) && integrable(effectiveType(n)));
   // Integrated in the build: allocated, marked, and its current type (a choice node's option) has integrated effects.
-  const isIntegrated = n => state.integrated.has(n.id) && state.alloc.has(n.id) && integrable(effectiveType(n));
+  const isIntegrated = n => state.integrated.has(n.id) && (n === STATION ? stationIntegrable(n) : state.alloc.has(n.id) && integrable(effectiveType(n)));
   // What totals, tooltips and the map use: the build's integrations, or every integrable allocated node in the preview.
-  const integratedOn = n => (integPreview ? canIntegrate(n) : isIntegrated(n));
+  const integratedOn = n => (integPreview && n !== STATION ? canIntegrate(n) : isIntegrated(n));
   // The i-th integration's cost under the mod's LunaLib setting (IntegrationCostSetting.Mode.costOf), an optional rule
   // (state.ship.integCost); k integrations cost the sum of the first k (IntegratedNodes.nextCost).
   const INTEG_COST = {
@@ -622,6 +632,13 @@
       changed();
       return;
     }
+    if (n === STATION) {
+      if (!stationIntegrable(n)) { toast(stationAccessText()); return; }
+      pushUndo();
+      state.integrated.add(n.id);
+      changed();
+      return;
+    }
     if (!integrable(t)) { toast(tr('toast.cantIntegrate', { node: t.name })); return; }
     if (!state.alloc.has(n.id)) { toast(tr('toast.allocateToIntegrate', { node: t.name })); return; }
     pushUndo();
@@ -638,15 +655,38 @@
     return ids.length;
   }
   // Without "keep", an integration goes with its node. Run by changed(), so every way of removing nodes is covered.
+  // The research station's integration stays only while the ship's access is by integration.
   function dropLostIntegrations() {
+    if (STATION && state.integrated.has(STATION.id) && !stationIntegrable(STATION)) state.integrated.delete(STATION.id);
     if (keepIntegration) return;
-    for (const id of [...state.integrated]) if (!state.alloc.has(id)) state.integrated.delete(id);
+    for (const id of [...state.integrated]) if (!state.alloc.has(id) && !(STATION && id === STATION.id)) state.integrated.delete(id);
   }
   function setKeepIntegration(on) {
     keepIntegration = !!on;
     try { localStorage.setItem('esp.keepIntegration', on ? '1' : '0'); } catch { /* storage unavailable */ }
     // Turning it off drops integrations kept on unallocated nodes, as one undo step.
-    if (!on && [...state.integrated].some(id => !state.alloc.has(id))) pushUndo();
+    if (!on && [...state.integrated].some(id => !state.alloc.has(id) && !(STATION && id === STATION.id))) pushUndo();
+    changed();
+  }
+  const stripMarkup = s => s.replace(/<\/?[a-zA-Z]+>/g, '');
+  // Why the station can't be integrated, or a subsystem chosen (plain text, for toasts).
+  function stationAccessText() {
+    if (!state.root) return tr('common.chooseRoot');
+    return stationAccess() === 'FREE' ? tr('tooltip.station.free') : tr('tooltip.station.none');
+  }
+  function subsystemInactiveText() {
+    if (!state.root) return tr('common.chooseRoot');
+    if (stationAccess() === 'NONE') return tr('tooltip.station.none');
+    return stripMarkup(S['node.researchStation.subsystemInactive'] || tr('tooltip.station.needsIntegration'));
+  }
+  // Choose a subsystem (replacing the chosen one), or clear it when it's the chosen one. One undo step.
+  function selectSubsystem(n) {
+    if (state.subsystem === n.id) { pushUndo(); state.subsystem = null; changed(); return; }
+    if (!stationActive()) { toast(subsystemInactiveText()); return; }
+    const b = blockOf(n, null, buildEntries(state.subsystem));
+    if (b) { toast(b.text); return; }
+    pushUndo();
+    state.subsystem = n.id;
     changed();
   }
   function setIntegPreview(on) {
@@ -662,14 +702,14 @@
   const SHIELDS = { FRONT: tr('ship.shield.front'), OMNI: tr('ship.shield.omni'), NONE: tr('ship.shield.none'), PHASE: tr('ship.shield.phase') };
   const TRI_FACTS = ['civilian', 'charges', 'modules', 'builtInWings', 'phaseConcord'];
   function blankShip() {
-    return { shield: null, armor: null, civilian: null, charges: null, modules: null, builtInWings: null, phaseConcord: null,
+    return { shield: null, armor: null, civilian: null, charges: null, modules: null, builtInWings: null, phaseConcord: null, station: null,
       hullMods: new Set(), extraLogistics: 0, lockedGates: new Set(), lockedTypes: new Set(), integCost: 'EXPONENTIAL' };
   }
   state.ship = blankShip();
   // Ship rules describe the hull; optional rules (locked gates and types) the campaign.
-  const SHIP_KEYS = ['shield', 'armor', ...TRI_FACTS, 'hullMods', 'extraLogistics'];
+  const SHIP_KEYS = ['shield', 'armor', ...TRI_FACTS, 'station', 'hullMods', 'extraLogistics'];
   function shipRuleCount(sh = state.ship) {
-    return (sh.shield ? 1 : 0) + (sh.armor != null ? 1 : 0) + TRI_FACTS.filter(k => sh[k] != null).length + sh.hullMods.size + (sh.extraLogistics ? 1 : 0);
+    return (sh.shield ? 1 : 0) + (sh.armor != null ? 1 : 0) + (sh.station ? 1 : 0) + TRI_FACTS.filter(k => sh[k] != null).length + sh.hullMods.size + (sh.extraLogistics ? 1 : 0);
   }
   const storyRuleCount = (sh = state.ship) => sh.lockedGates.size + sh.lockedTypes.size;
   const hasShields = s => s === 'FRONT' || s === 'OMNI';
@@ -705,10 +745,16 @@
   function entryFor(n, optionId) {
     return { node: n, declared: n.type, effective: optionId && types.get(optionId) ? types.get(optionId) : n.type };
   }
-  // The build in allocation order (root first, then nodes a modspec cache grants), as the game's AllocatedNode list.
+  // The build in allocation order (root first, then granted nodes: a modspec cache's, the research station and its
+  // subsystem), as the game's AllocatedNode list.
   function buildEntries(skip, withGranted = true) {
     const list = state.root ? [entryFor(byId.get(state.root), null)] : [];
-    if (withGranted) for (const [id, g] of subState().granted) if (g.status === 'active' && id !== skip) list.push(entryFor(byId.get(id), null));
+    if (withGranted) {
+      const sc = subState();
+      for (const [id, g] of sc.granted) if (g.status === 'active' && id !== skip) list.push(entryFor(byId.get(id), null));
+      if (sc.station.active && STATION.id !== skip) list.push(entryFor(STATION, null));
+      if (sc.station.subsystem && sc.station.subsystem.active && sc.station.subsystem.node.id !== skip) list.push(entryFor(sc.station.subsystem.node, null));
+    }
     for (const id of state.alloc) if (id !== skip) { const n = byId.get(id); list.push(entryFor(n, isChoice(n) ? state.choice.get(id) : null)); }
     return list;
   }
@@ -853,7 +899,24 @@
   const RADIUS_NAMES = { small: tr('label.radius.small'), medium: tr('label.radius.medium'), large: tr('label.radius.large'), extra_large: tr('label.radius.extra_large') };
   const radiusName = r => RADIUS_NAMES[r] || tr('label.radius.other', { radius: String(r).replace(/_/g, ' ') });
   const subRadius = def => (def && def.radius && D.nodeRadii ? D.nodeRadii[def.radius] || 0 : 0);
-  const radiusExcluded = n => n.volume === 'exotech' || n.type.id === 'exoship';
+  // ------------------------------------------------------------------ research station (mod 0.14.0, Emergent Threats)
+  // ResearchStationNodes: the station node (AI Subsystem Integration) and 15 unlinked subsystem nodes in a ring around it.
+  // They're never reached by a path (AllocationCheck: STATION_SUBSYSTEM). While the station is active it's granted, and
+  // one subsystem can be chosen and granted with it; granted nodes take no node slot. ResearchStationAccess is a Ship
+  // tab setting (state.ship.station): FREE (a hull Emergent Threats fits adaptive subsystems to, or an automated ship
+  // with the blueprint: active once a root is chosen, can't be integrated), INTEGRATION (any other ship with the
+  // blueprint: active once integrated, which counts as an integration) or NONE (no Emergent Threats, no blueprint, or an
+  // "abomination" hull). Not set counts as INTEGRATION. The chosen subsystem is state.subsystem (kept while the station
+  // is inactive, unlike the game, which drops it; it then grants nothing).
+  const isStationNode = n => n.type.id === 'ai_subsystem_integration' || (n.type.tags || []).includes('station_subsystem');
+  const STATION = nodes.find(n => n.type.id === 'ai_subsystem_integration') || null;
+  const SUBSYSTEMS = nodes.filter(n => isStationNode(n) && n !== STATION);
+  const STATION_ACCESS = ['FREE', 'INTEGRATION', 'NONE'];
+  const stationAccess = () => state.ship.station || 'INTEGRATION';
+  // ResearchStationNodes.isActive.
+  const stationActive = () => !!STATION && !!state.root && (stationAccess() === 'FREE' || (stationAccess() === 'INTEGRATION' && state.integrated.has(STATION.id)));
+  // NodeRadiusCache.isExcluded: the Exoship, the nodes it carries, and the research station.
+  const radiusExcluded = n => n.volume === 'exotech' || n.type.id === 'exoship' || isStationNode(n);
   const radiusMembers = new Map();
   // Nodes within `r` of the socket (straight-line, inclusive), any tree but Exotech; the socket itself excluded.
   function nodesInRadius(socket, r) {
@@ -867,8 +930,6 @@
   }
   const RADIUS_TIERS = new Set(['SMALL', 'NOTABLE', 'KEYSTONE']);
   const subLine = (def, effect) => (def.lines || []).find(l => l.effect === effect);
-  // The research station (mod 0.14.0): the station node and its subsystems (ResearchStationNodes.isStationNode).
-  const isStationNode = n => n.type.id === 'ai_subsystem_integration' || (n.type.tags || []).includes('station_subsystem');
   // Notables a modspec cache can hold: NOTABLE, not a choice node, not the research station, anywhere in the tree
   // (ModspecCaches.isGrantable).
   const grantableNodes = nodes.filter(n => n.tier === 'NOTABLE' && !isChoice(n) && !isStationNode(n));
@@ -921,6 +982,15 @@
       const b = blockOf(byId.get(id), null, placed);
       if (b) { g.status = 'ineligible'; g.block = b; } else placed.push(entryFor(byId.get(id), null));
     }
+    // The research station: granted while active, with the chosen subsystem if the node rules allow it
+    // (NodeAllocator.selectSubsystem: the gate's grant check, eligibility only).
+    sc.station = { active: stationActive(), subsystem: null };
+    const chosen = state.subsystem && byId.get(state.subsystem);
+    if (sc.station.active) placed.push(entryFor(STATION, null));
+    if (chosen) {
+      const block = sc.station.active ? blockOf(chosen, null, placed) : null;
+      sc.station.subsystem = { node: chosen, block, active: sc.station.active && !block };
+    }
     if (sc.conduit) {
       const route = conduitRoute(sc.conduit.socket, id => sat(id) || sc.granted.get(id)?.status === 'active');
       sc.conduit.route = route;
@@ -947,7 +1017,8 @@
   // RadiusUniques.boosted: only effects with a stat mode scale (the extractor's statMode flag).
   const boostedMagnitude = (effect, magnitude, factor) => (factor !== 1 && D.effects[effect]?.statMode ? magnitude * factor : magnitude);
   const grantedActive = id => { const g = subState().granted.get(id); return !!g && g.status === 'active'; };
-  const held = id => sat(id) || grantedActive(id);
+  const stationHeld = id => { const st = subState().station; return st.active && (id === STATION.id || (!!st.subsystem && st.subsystem.active && st.subsystem.node.id === id)); };
+  const held = id => sat(id) || grantedActive(id) || (!!STATION && stationHeld(id));
   // RootConduits.allocatedRoute: shortest route over allocated nodes from the root to the socket; exits only through partners.
   function conduitRoute(socket, isHeld) {
     if (!state.root) return null;
@@ -1232,9 +1303,11 @@
     if (sh.lockedGates.size) so.gt = [...sh.lockedGates];
     if (sh.lockedTypes.size) so.ty = [...sh.lockedTypes];
     if (sh.integCost !== 'EXPONENTIAL') so.ic = sh.integCost;
+    if (sh.station) so.rs = sh.station;
     if (Object.keys(so).length) o.ship = so;
     if (state.template) { o.tn = state.template.name; o.th = state.template.sig; }
     if (state.integrated.size) o.ig = [...state.integrated];
+    if (state.subsystem) o.ss = state.subsystem;
     if (state.subs.size) {
       o.sb = {};
       for (const [s, e] of state.subs) {
@@ -1257,6 +1330,7 @@
     if (Array.isArray(so.gt)) sh.lockedGates = new Set(so.gt.filter(g => typeof g === 'string'));
     if (Array.isArray(so.ty)) sh.lockedTypes = new Set(so.ty.filter(t => types.has(t)));
     if (Object.hasOwn(INTEG_COST, so.ic)) sh.integCost = so.ic;
+    if (STATION_ACCESS.includes(so.rs)) sh.station = so.rs;
     return sh;
   }
   function deserialize(json) {
@@ -1276,6 +1350,7 @@
     state.ship = readShip(o.ship);
     state.template = typeof o.tn === 'string' && o.tn.trim() ? { name: o.tn.trim().slice(0, 64), sig: String(o.th || '') } : null;
     state.integrated = new Set((Array.isArray(o.ig) ? o.ig : []).filter(id => typeof id === 'string').map(currentNodeId).filter(id => byId.has(id)));
+    state.subsystem = typeof o.ss === 'string' && SUBSYSTEMS.some(n => n.id === currentNodeId(o.ss)) ? currentNodeId(o.ss) : null;
     state.subs = new Map();
     for (const [s, x] of Object.entries(o.sb || {})) {
       if (!x || !SUBS.has(x.i) || !state.alloc.has(s) || state.links.has(s) || byId.get(s)?.tier !== 'SOCKET') continue;
@@ -1514,6 +1589,8 @@
   let grantedNames = null;
   const hullModName = id => {
     if (D.hullModNames && D.hullModNames[id]) return D.hullModNames[id];
+    const named = idName('hullmod', id, () => null);
+    if (named) return named;
     if (!grantedNames) { grantedNames = new Map(); for (const t of D.types) for (const h of grantedHullMods(t)) if (!grantedNames.has(h)) grantedNames.set(h, t.name); }
     return grantedNames.get(id) || id;
   };
@@ -2860,9 +2937,11 @@
     const k = state.integrated.size;
     integEl.box.hidden = !state.root;
     if (integEl.box.hidden) return;
-    const kept = [...state.integrated].filter(id => !state.alloc.has(id)).length;
+    // The research station isn't allocated, but its integration counts like any other (not as kept on a removed node).
+    const station = STATION && state.integrated.has(STATION.id) ? 1 : 0;
+    const kept = [...state.integrated].filter(id => !state.alloc.has(id)).length - station;
     const cost = storyPointCost(k);
-    integEl.summary.innerHTML = trHtml('panel.integ.summary', { count: cost, countHtml: `<b class="builtin">${k}</b>`, total: able.length + kept, pointsHtml: `<b>${cost}</b>` });
+    integEl.summary.innerHTML = trHtml('panel.integ.summary', { count: cost, countHtml: `<b class="builtin">${k}</b>`, total: able.length + kept + station, pointsHtml: `<b>${cost}</b>` });
     integEl.all.disabled = able.every(n => state.integrated.has(n.id));
     integEl.none.disabled = !k;
     integEl.preview.checked = integPreview;
@@ -2983,6 +3062,7 @@
     const problem = allocated && rules().problems.get(n.id);
     if (problem) html += `<div class="tt-warn">${trHtml('tooltip.problem', { reason: problem.text })}</div>`;
     html += radiusNotesHtml(n);
+    if (isStationNode(n)) return html + stationNotesHtml(n);
     const grant = subState().granted.get(n.id);
     if (grant && grant.status === 'active') {
       html += `<div class="tt-note">${trHtml('tooltip.granted', { item: grant.def.name })}</div>`;
@@ -3037,6 +3117,28 @@
       }
     }
     return html;
+  }
+  // ResearchStationLines: the mod's wording where it fits, the planner's for the Ship tab setting and the clicks (the
+  // game's station view and its "Click to view the subsystems" don't exist here).
+  function stationNotesHtml(n) {
+    const note = h => `<div class="tt-note">${h}</div>`, warn = h => `<div class="tt-warn">${h}</div>`;
+    const mod = (key, fallback) => styled(S[key] || tr(fallback));
+    const access = stationAccess(), st = subState().station;
+    if (n === STATION) {
+      let html = note(mod('node.researchStation.allows', 'tooltip.station.allows'));
+      if (access === 'FREE') html += note(trHtml('tooltip.station.free'));
+      else if (access === 'NONE') html += warn(trHtml('tooltip.station.none'));
+      else if (!state.root) html += note(trHtml('common.chooseRoot'));
+      else if (state.integrated.has(n.id)) html += note(trHtml('tooltip.station.integrated'));
+      else html += note(trHtml('tooltip.station.integrate', { points: pointsText(nextIntegrationCost()) }));
+      return html;
+    }
+    const sub = st.subsystem && st.subsystem.node === n ? st.subsystem : null;
+    if (!st.active) return warn(esc(subsystemInactiveText())) + (sub ? note(trHtml('tooltip.station.chosenInactive')) : '');
+    if (sub && sub.block) return warn(trHtml('tooltip.station.refused', { reason: sub.block.text }));
+    if (sub) return note(trHtml('tooltip.station.chosen'));
+    const b = blockOf(n, null, buildEntries(state.subsystem));
+    return b ? warn(trHtml('tooltip.refused', { reason: b.text })) : note(mod('node.researchStation.selectHint', 'tooltip.station.selectHint'));
   }
   // How socketed subroutines affect a node in their radius.
   function radiusNotesHtml(n) {
@@ -3337,6 +3439,13 @@
   function primaryAction(n, sx, sy, quick = false, shift = false, alt = false) {
     // Alt+click integrates a node or takes its integration back (the game's click and hold).
     if (alt && state.root) { toggleIntegration(n); return; }
+    // The research station: a click integrates the station or takes it back, and chooses a subsystem or clears it.
+    if (isStationNode(n)) {
+      if (!state.root) toast(tr('common.chooseRoot'));
+      else if (n === STATION) toggleIntegration(n);
+      else selectSubsystem(n);
+      return;
+    }
     // Wormholes: Ctrl/Cmd+click travels to the other end (as in the mod); a plain click offers jump or allocate/remove.
     const jump = jumpTarget(n);
     if (jump && quick) { jumpTo(jump); return; }
@@ -3373,6 +3482,10 @@
   }
   function secondaryAction(n, sx, sy) {
     if (!state.root) return;
+    if (isStationNode(n)) {
+      if (n === STATION ? state.integrated.has(n.id) : state.subsystem === n.id) { if (n === STATION) toggleIntegration(n); else selectSubsystem(n); }
+      return;
+    }
     if (targets.mode && n.id !== state.root) { clearTarget(n); return; }
     if (n.id === state.root) { openPicker(n, sx, sy); return; }
     if (sat(n.id)) deallocate(n);
@@ -4619,6 +4732,7 @@
   const ship = {
     summary: document.getElementById('ship-summary'),
     shield: document.getElementById('ship-shield'),
+    station: document.getElementById('ship-station'),
     armor: document.getElementById('ship-armor'),
     armorNote: document.getElementById('ship-armor-note'),
     tris: [...shipPane.querySelectorAll('select[data-tri]')],
@@ -4643,6 +4757,10 @@
   const treeTypes = [...new Map(nodes.flatMap(n => [n.type.id, ...(n.type.options || [])]).filter(id => types.has(id)).map(id => [id, types.get(id)])).values()];
   const relevantHullMods = new Map();
   for (const t of treeTypes) for (const h of typeRules(t).exclusiveAndOwn) { if (!relevantHullMods.has(h)) relevantHullMods.set(h, []); relevantHullMods.get(h).push(t); }
+  // Hull mods other rules use: the Phase Concords (req_phase_concord) and the hull forms' (HullForms).
+  const relevantFor = (h, t) => { if (!t) return; if (!relevantHullMods.has(h)) relevantHullMods.set(h, []); if (!relevantHullMods.get(h).includes(t)) relevantHullMods.get(h).push(t); };
+  for (const t of treeTypes) if ((t.tags || []).includes('req_phase_concord')) for (const h of PHASE_CONCORD_HULL_MODS) relevantFor(h, t);
+  for (const f of Object.values(HULL_FORMS)) for (const h of f.hullMods) relevantFor(h, types.get(f.type));
   // Hull mods are listed by their in-game name; the id is added only where two share a name.
   const nameUses = new Map();
   for (const h of relevantHullMods.keys()) { const k = hullModName(h).toLowerCase(); nameUses.set(k, (nameUses.get(k) || 0) + 1); }
@@ -4661,6 +4779,7 @@
     }
     const sh = state.ship;
     ship.shield.value = sh.shield || '';
+    ship.station.value = sh.station || '';
     if (document.activeElement !== ship.armor) ship.armor.value = sh.armor ?? '';
     const cut = D.effects.ARMOR_FLAT_FOR_LOW_BASE_ARMOR?.hullArgs?.[HULL_ENUM[state.hull]];
     ship.armorNote.textContent = cut ? tr('ship.armor.note', { armor: fmt(evalExpr(cut.cutoff, 1)), hull: hullLabel() }) : '';
@@ -4748,6 +4867,7 @@
     if (!storyEl.hidden && !storyEl.contains(e.target) && e.target !== storyBtn) toggleStory(false);
   });
   ship.shield.addEventListener('change', () => setShip(s => { s.shield = SHIELDS[ship.shield.value] ? ship.shield.value : null; }));
+  ship.station.addEventListener('change', () => setShip(s => { s.station = STATION_ACCESS.includes(ship.station.value) ? ship.station.value : null; }));
   ship.armor.addEventListener('change', () => {
     const v = ship.armor.value.trim() === '' ? null : Math.max(0, Math.min(99999, Math.round(Number(ship.armor.value))));
     setShip(s => { s.armor = Number.isFinite(v) ? v : null; });
@@ -5290,7 +5410,7 @@
     const anchors = new Map();
     for (const [socket, aid] of Object.entries(t.anchors || {})) { const a = anchorById.get(String(aid).trim()); if (a) anchors.set(currentNodeId(socket), a.exit); }
     pushUndo();
-    state.root = root; state.alloc.clear(); state.choice.clear(); state.links.clear(); state.subs.clear(); state.integrated.clear(); state.template = null;
+    state.root = root; state.alloc.clear(); state.choice.clear(); state.links.clear(); state.subs.clear(); state.integrated.clear(); state.subsystem = null; state.template = null;
     if (HULL_FROM_ENUM[t.hull]) state.hull = HULL_FROM_ENUM[t.hull];
     const turnedOn = [];
     // Show any hidden optional volume the template uses, so its steps can land.

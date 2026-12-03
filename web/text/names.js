@@ -28,6 +28,10 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     "name.affinity.highTech.stat": "high tech affinity",
 
     // Volumes: the core tree and the faction volumes (the mod names none of them).
+    // Hullmods from other mods the planner's rules use that the mod data doesn't name (Secrets of the Frontier's Phase Concords).
+    "name.hullmod.sotf_sierrasconcord": "Sierra's Concord",
+    "name.hullmod.sotf_eidolonsconcord": "Eidolon's Concord",
+    "name.hullmod.sotf_sirensconcord": "Siren's Concord",
     "name.volume.core": "Core",
     "name.volume.luddic": "Luddic",
     "name.volume.pirate": "Pirate",

@@ -6,7 +6,7 @@
 // inline values doesn't fill; .one and .other forms with different placeholders; a text file index.html doesn't load,
 // or a script tag for a missing file.
 // Warnings: a key nothing uses; a mod data id with no name line (name.requirement.*, name.gameState.*, name.subKind.*:
-// looked up by id, see idName in app.js); an "// e.g." example that no longer matches its text.
+// looked up by id, see idName in app.js; name.hullmod.* is looked up the same way but has no id list to check); an "// e.g." example that no longer matches its text.
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
@@ -15,7 +15,7 @@ import { readText, repoRoot } from './common.mjs';
 const WEB = join(repoRoot, 'web');
 const TEXT_DIR = join(WEB, 'text');
 // Keys looked up by a mod data id, so they never appear in the code (idName in app.js).
-const ID_GROUPS = ['name.requirement.', 'name.gameState.', 'name.subKind.'];
+const ID_GROUPS = ['name.requirement.', 'name.gameState.', 'name.subKind.', 'name.hullmod.'];
 // The markup the text may carry (trHtml), left out when an example is compared with its text.
 const MARKUP = /<\/?(?:good|bad|hl|muted|builtIn|b|code|kbd)>/g;
 

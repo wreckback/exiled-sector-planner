@@ -28,6 +28,12 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     "ship.modules.label": "Has station modules",
     "ship.wings.label": "Only built-in fighter wings",
     "ship.concord.label": "Has a Phase Concord",
+    // The research station (Emergent Threats): how this ship gets it (the mod's ResearchStationAccess).
+    "ship.station.label": "Research station",
+    "ship.station.free": "Free",
+    "ship.station.integration": "By integration",
+    "ship.station.none": "Not available",
+    "ship.station.note": "Research station: free on a hull Emergent Threats fits adaptive subsystems to, or on an automated ship once you know the AI Subsystem Integration blueprint; by integration on any other ship with the blueprint; not available without Emergent Threats or the blueprint, or on a hull it can't automate. Not set counts as by integration.",
 
     // Installed Hullmods
     "ship.hullmodsHeading": "Installed Hullmods",
