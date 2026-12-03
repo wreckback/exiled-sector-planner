@@ -443,6 +443,52 @@ function backingOf(body) {
     return null;
 }
 
+// Whether an effect has a stat mode in game (SkillEffect.statMode() != null), which decides what Might of the Meek's
+// boost scales (RadiusUniques.boosted). It comes from the effect's backing: records implementing EffectBacking carry a
+// mode (a StatMode component or a mode() method: SimpleStatEffect, ConditionalStatEffect...) or don't (ListenerEffect,
+// FlagEffect, AffinityTally...). backingHasMode maps those records, and the static factories returning one, to that.
+const backingHasMode = new Map(); // record name or factory method name -> true/false (null: factories disagree)
+const modeArgAt = new Map(); // record name -> index of its StatMode component (a constant passing null there has none)
+for (const [cls, src] of classText) {
+    const rec = new RegExp(String.raw`\b(?:record|class)\s+${cls}\b(?:<[^>]*>)?\s*(\(([^)]*)\))?[^{]*\bimplements\b[^{]*\bEffectBacking\b`).exec(src);
+    if (!rec) continue;
+    const at = splitTopLevel(rec[2] ?? '').findIndex((p) => /^StatMode\s+\w+$/.test(p));
+    if (at >= 0) modeArgAt.set(cls, at);
+    backingHasMode.set(cls, at >= 0 || /\bStatMode\s+mode\s*\(\s*\)/.test(src));
+}
+for (const [, src] of classText) {
+    for (const m of allMatches(src, /\bstatic\s+(?:<[^>]*>\s*)?([A-Z]\w*)(?:<[^>]*>)?\s+([a-z]\w*)\s*\(/g)) {
+        if (!backingHasMode.has(m[1]) ||backingHasMode.has(m[2]) && backingHasMode.get(m[2]) === null) continue;
+        let v = backingHasMode.get(m[1]);
+        // A factory building its record with a null mode (playerFleetContribution...) gives no stat mode.
+        const open = src.indexOf('{', m.index + m[0].length);
+        if (open >= 0 && nullModeArg(src.slice(open, findClose(src, open)))) v = false;
+        backingHasMode.set(m[2], backingHasMode.has(m[2]) && backingHasMode.get(m[2]) !== v ? null : v);
+    }
+}
+// True when the text builds a record with a StatMode component (new Record(...)) and passes null for it.
+function nullModeArg(text) {
+    for (const m of allMatches(text, /\bnew\s+([A-Z]\w*)(?:<[^>]*>)?\s*\(/g)) {
+        if (!modeArgAt.has(m[1])) continue;
+        const open = m.index + m[0].length - 1;
+        return splitTopLevel(text.slice(open + 1, findClose(text, open)))[modeArgAt.get(m[1])] === 'null';
+    }
+    return false;
+}
+function statModeOf(body, info) {
+    const override = /\bStatMode\s+statMode\s*\(\s*\)\s*\{\s*return\s+(?:StatMode\.)?(\w+)\s*;/.exec(body);
+    if (override) return override[1] !== 'null';
+    // The first backing the constant is built on: new Record(...) or a factory call.
+    for (const m of allMatches(body, /\b(?:new\s+)?(?:[A-Z]\w*\.)?(\w+)(?:<[^>]*>)?\s*\(/g)) {
+        const v = backingHasMode.get(m[1]);
+        if (v !== true && v !== false) continue;
+        return v && !(modeArgAt.has(m[1]) && nullModeArg(body.slice(m.index)));
+    }
+    // FighterSkillEffect's RoleStat constants take their mode from the role stat.
+    if (/\bRoleStat\.[A-Z]/.test(body)) return true;
+    return !!info.mode;
+}
+
 const effects = new Map();
 for (const f of javaFiles.filter((x) => lower(x.name).endsWith('skilleffect.java'))) {
     const text = readText(f.full).replace(/\r/g, '');
@@ -556,6 +602,7 @@ for (const f of javaFiles.filter((x) => lower(x.name).endsWith('skilleffect.java
                 if (src && /\blive(Stat|Bonus)\(/i.test(src) && !/\b(stat|bonus|dynamicStat|dynamicMod)\(/i.test(src)) info.live = true;
             }
         }
+        if (statModeOf(body, info)) info.statMode = true;
         if (args.size) info.args = Object.fromEntries(args);
         effects.set(name, info);
     }
@@ -651,7 +698,7 @@ for (const name of sorted(usedEffects)) {
     const w = /^(BALLISTIC_|MISSILE_|NON_BEAM_ENERGY_|ENERGY_|BEAM_)?WEAPON_([A-Z_]+)_(PERCENT|FLAT|MULT)$/.exec(name);
     if (!info.stat && w && strings.has(`weapon.stat.${w[2]}`)) {
         const family = w[2];
-        info = { mode: lower(w[3]), weaponFamily: family, group: 'WEAPONS' };
+        info = { mode: lower(w[3]), weaponFamily: family, group: 'WEAPONS', statMode: true };
         if (w[1] !== undefined) info.weaponScope = w[1].replace(/_+$/, '');
         if (inCaseless(family, weaponUnqualified)) info.unqualified = true;
         if (inCaseless(family, weaponLive)) info.live = true;

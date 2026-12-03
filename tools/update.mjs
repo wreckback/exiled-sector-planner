@@ -390,7 +390,7 @@ else {
     for (const [name, e] of entries(neu.effects)) {
         const o = oldEffects[name];
         if (!o) continue;
-        const what = ['mode', 'stat', 'lowerIsBetter', 'live'].filter((k) => (o[k] ?? null) !== (e[k] ?? null))
+        const what = ['mode', 'stat', 'lowerIsBetter', 'live', 'statMode'].filter((k) => (o[k] ?? null) !== (e[k] ?? null))
             .map((k) => `${k} ${o[k] ?? '-'} -> ${e[k] ?? '-'}`);
         if (what.length) effectFields.push(`${name} (${what.join(', ')})`);
     }
@@ -411,7 +411,8 @@ const rulePattern = new RegExp('/src/main/java/.*/(AllocationCheck|TemplateCaptu
     'NodeEligibility|VolumeToggles|TreeVolumeFilter|SkillTreeSettings|AllocatedNode|SkillType|HullModConflicts|LogisticsNodes|NodeRequirements|LowBaseArmorBonus|' +
     'SkillTypeUnlockStatus|NodeGates|ShieldSkillEffect|SkillTags|ThemeTags|StatGroup|ShipStatSheets|SkillTreeBonusSummary|' +
     'Subroutine|SubroutineKind|SubroutineDefinitions|SubroutineRadius|SubroutineSocketLimits|NodeRadii|NodeRadiusCache|ExoshipNodes|' +
-    'RootConduits|EmptyShells|GatedSubroutines|SkillTreeEffectSource|ModspecCaches|NodeAllocator|DoctrineOverrides|DoctrineArchive|StatTarget)\\.java$', 'i');
+    'RootConduits|EmptyShells|RadiusUniques|ChaoticCopies|ResearchStationNodes|ResearchStationAccess|HullRequirement|ShipRequirement|HullForms|' +
+    'AllocatedSkillEffects|ShipTrees|EffectBacking|BackedSkillEffect|SkillTreeEffectSource|ModspecCaches|NodeAllocator|DoctrineOverrides|DoctrineArchive|StatTarget)\\.java$', 'i');
 const wordingPattern = /\/src\/main\/java\/.*SkillEffect\.java$/i;
 const inputPattern = new RegExp('^(data/skilltrees/|data/strings/exiledSector/(core|skillTree)/|' +
     'data/config/exiledSector/(wormhole_anchors|node_replacements|node_id_renames|type_id_renames|hullmod_conflicts|theme_tags)\\.csv|' +

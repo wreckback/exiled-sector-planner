@@ -273,6 +273,8 @@ Click an allocated subroutine socket. The picker shows two headers, **Subroutine
 |---|---|
 | **Root Conduit** | +5 to one affinity for every allocated node on the route from your root to its socket. The route is drawn in that affinity's colour. Its affinity is rolled per item, so pick the one yours shows. |
 | **Empty Shell Axion** | Small nodes in its radius grant nothing. The socket gives +3 to every affinity for each small node in the radius, allocated or not. |
+| **Might of the Meek** | Notables in its radius grant nothing. Small nodes in it get +100% to their effects that have a stat mode in game (stat bonuses, not affinity or special effects), shown in their tooltip and counted in the totals. |
+| **Leap of Logic** | Nodes in its radius (not roots or wormhole exits) can be allocated without a connection: clicking one takes just that node. They stay in the build through the socket, so removing the socket, or the item, removes them too, unless they're also connected some other way. Target mode uses it as well. |
 | **Contraband Modspec Cache** | Allocates 1 to 3 notables for free: no path, no node slot. Its notables are rolled per item, so add the ones yours shows in the socket's picker. |
 | **Doctrine archives** | The radius is drawn, and tooltips list what the archive can do to each node: Augment's possible lines with their ranges, Rewrite's possible replacements. The actual result is rolled from a hidden per-item seed, so it isn't in the totals. |
 

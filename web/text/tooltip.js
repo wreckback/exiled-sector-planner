@@ -62,8 +62,13 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     "tooltip.problem": "Breaks a node rule: {reason}",
 
     // How a socketed subroutine affects a node in its radius.
-    "tooltip.shell.silenced": "Grants nothing: inside Empty Shell Axion's radius.",
-    "tooltip.shell.inRadius": "Inside Empty Shell Axion's radius: no effects granted if allocated.",
+    // Used only when the mod's own wording (socketable.radiusEffect.silenced, .boosted) is missing. {item} is the subroutine's name.
+    // e.g. Grants nothing in the radius of Might of the Meek
+    "tooltip.radius.silenced": "<bad>Grants nothing</bad> in the radius of <hl>{item}</hl>",
+    // e.g. 100% increased effect from Might of the Meek
+    "tooltip.radius.boosted": "<good>{value}%</good> increased effect from <hl>{item}</hl>",
+    // e.g. Can be allocated without a connection: inside Leap of Logic's radius.
+    "tooltip.radius.freeEntry": "Can be allocated without a connection: inside <hl>{item}</hl>'s radius.",
     // e.g. Tri-Tachyon Doctrine Archive rewrites it into one of: TriPad Backdoor, Alpha-Grade Fire Control, Flux Arbitrage. Which one is rolled per item; the planner shows the original.
     "tooltip.doctrine.rewrites": "{item} rewrites it into one of: {types}. Which one is rolled per item; the planner shows the original.",
     // {tier} is the node's tier inside a sentence (names.js).

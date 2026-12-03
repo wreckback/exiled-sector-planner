@@ -4,7 +4,7 @@ The mod released 0.13.1-alpha (2026-11-24) and 0.14.0-alpha (2026-12-01); the `M
 
 1. ~~**Extractor fixes, then the sync.**~~ (done 2026-12-03, `694583d` and `e67f1d7`: the 6 effects shown as `?`, plus the 1/2/3/4 hull scaling of reserving auras, `AuraHullScale.values`, which `update.mjs` can't flag; see `TOOLS.md`.)
 2. ~~**Remove the gated subroutines.**~~ (done 2026-12-03: `GATE_OF`, `sc.gated`, the gated totals and their panel, sheet, tooltip and picker text are gone; loading already drops subroutines the data doesn't have; the baseline scenario sockets Might of the Meek instead. The extractor's `live` flag stays, unused by `app.js`.)
-3. **Might of the Meek and Leap of Logic** (`RadiusUniques`, extra-large radius).
+3. ~~**Might of the Meek and Leap of Logic**~~ (done 2026-12-03: `subState` holds the shaping (`silent`, `boost`, `free`); the extractor's new `statMode` flag decides what the boost scales; free entry in the path searches, target mode and the removal reach; stranded nodes drop when a socket's item changes; `rulePattern` updated). (`RadiusUniques`, extra-large radius).
    - Might of the Meek: notables in its radius grant nothing; small nodes in it get +100% effect (only effects with a stat mode, `RadiusUniques.boosted`; boosts from several items add up).
    - Leap of Logic: nodes in its radius, except roots and wormhole exits, can be allocated without a connection (`AllocationCheck.isConnected` via `entersFreely`). Affects `pathTo`, `findPath`, `removalSet`.
    - Empty Shell silencing now goes through the same shaping (the first item wins per node); its affinity is 3 per node in the data.

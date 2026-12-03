@@ -66,10 +66,21 @@ window.ESP_TEXT = Object.assign(window.ESP_TEXT || {}, {
     "picker.summary.conduit.one": "+{bonus} {affinity} affinity ({count} node between the root and this socket).",
     "picker.summary.conduit.other": "+{bonus} {affinity} affinity ({count} nodes between the root and this socket).",
     "picker.summary.conduitNone": "Grants nothing: no allocated route from the root reaches this socket.",
-    // {small} is how many small nodes are in its radius.
-    // e.g. +11 to every affinity (11 small nodes in its radius). 5 allocated small nodes in it grant nothing.
-    "picker.summary.shell.one": "+{small} to every affinity ({small} small nodes in its radius). {count} allocated small node in it grant nothing.",
-    "picker.summary.shell.other": "+{small} to every affinity ({small} small nodes in its radius). {count} allocated small nodes in it grant nothing.",
+    // {small} is how many small nodes are in its radius, {bonus} the affinity they give.
+    // e.g. +33 to every affinity (11 small nodes in its radius). 1 allocated small node in it grants nothing.
+    "picker.summary.shell.one": "+{bonus} to every affinity ({small} small nodes in its radius). {count} allocated small node in it grants nothing.",
+    // e.g. +33 to every affinity (11 small nodes in its radius). 5 allocated small nodes in it grant nothing.
+    "picker.summary.shell.other": "+{bonus} to every affinity ({small} small nodes in its radius). {count} allocated small nodes in it grant nothing.",
+    // e.g. 4 allocated small nodes in its radius get +100% to their effects; 2 allocated notables in it grant nothing.
+    "picker.summary.meek": "{small} get +{percent}% to their effects; {notables} grant nothing.",
+    "picker.summary.meek.small.one": "{count} allocated small node in its radius",
+    "picker.summary.meek.small.other": "{count} allocated small nodes in its radius",
+    "picker.summary.meek.notables.one": "{count} allocated notable in it",
+    "picker.summary.meek.notables.other": "{count} allocated notables in it",
+    // e.g. 37 nodes in its radius can be allocated without a connection; 3 of them are allocated.
+    "picker.summary.leap": "{nodes} in its radius can be allocated without a connection; {count} of them are allocated.",
+    "picker.summary.leap.nodes.one": "{count} node",
+    "picker.summary.leap.nodes.other": "{count} nodes",
     "picker.summary.doctrineInactive": "Inactive: only one doctrine archive works per ship.",
     // e.g. 14 nodes in its radius are rewritten. What each gets is rolled per item, so the totals leave it out.
     "picker.summary.rewritten": "{count} nodes in its radius are rewritten. What each gets is rolled per item, so the totals leave it out.",

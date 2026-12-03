@@ -230,6 +230,32 @@
     return opts[0];
   }
 
+  // An allocated Leap of Logic socket reaches every node it lets in freely, as one step (freeEntryMap).
+  function freeSteps(cur, steps) {
+    const ids = subState().free.get(cur.id);
+    if (ids) for (const id of ids) steps.push(byId.get(id));
+  }
+  // Allocated nodes still joined to the root without the ids in `gone`: through links, partners, and the nodes an
+  // allocated Leap of Logic socket lets in freely once that socket is reached (ShipTrees.pathReachableAllocatedNodeIds).
+  function reachFromRoot(gone = new Set()) {
+    const keep = new Set([state.root]);
+    if (!state.root) return keep;
+    const free = freeEntryMap();
+    const queue = [byId.get(state.root)];
+    for (let qi = 0; qi < queue.length; qi++) {
+      const cur = queue[qi];
+      const next = cur.adj.slice();
+      const cp = partnerOf(cur);
+      if (cp) next.push(cp);
+      for (const id of free.get(cur.id) || []) next.push(byId.get(id));
+      for (const m of next) {
+        if (keep.has(m.id) || gone.has(m.id) || !state.alloc.has(m.id)) continue;
+        keep.add(m.id);
+        queue.push(m);
+      }
+    }
+    return keep;
+  }
   // Shortest path (fewest nodes) from the allocated set to `target`. Returns the ids to add, or null.
   const pathTo = target => findPath(target).path;
   // Breadth-first search; with `useRules`, nodes the rules refuse can't be passed through (the target itself can).
@@ -242,7 +268,7 @@
       const cur = queue[qi];
       const steps = [];
       for (const m of cur.adj) if (m.tier !== 'WORMHOLE_EXIT') steps.push(m);
-      if (sat(cur.id)) { const p = partnerOf(cur); if (p) steps.push(p); }
+      if (sat(cur.id)) { const p = partnerOf(cur); if (p) steps.push(p); freeSteps(cur, steps); }
       else if (cur.tier === 'WORMHOLE' || cur.tier === 'SOCKET') { const p = partnerOf(cur); if (p) steps.push(p); }
       for (const m of steps) {
         if (prev.has(m.id) || switchedOff(m)) continue;
@@ -304,6 +330,7 @@
       const cur = queue[qi];
       const steps = cur.adj.filter(m => m.tier !== 'WORMHOLE_EXIT');
       if (have.has(cur.id) || cur.tier === 'WORMHOLE' || cur.tier === 'SOCKET') { const p = partnerOf(cur); if (p) steps.push(p); }
+      if (have.has(cur.id)) freeSteps(cur, steps);
       for (const m of steps) {
         if (prev.has(m.id) || switchedOff(m)) continue;
         if (m.id !== target.id && !have.has(m.id) && staticBlock(m)) continue;
@@ -374,20 +401,7 @@
     // A static wormhole pair goes together; a socket takes its linked exit. Removing an exit only unlinks it.
     const p = n.tier === 'WORMHOLE_EXIT' ? null : partnerOf(n);
     if (p && state.alloc.has(p.id)) gone.add(p.id);
-    const keep = new Set([state.root]);
-    const queue = [byId.get(state.root)];
-    for (let qi = 0; qi < queue.length; qi++) {
-      const cur = queue[qi];
-      const next = cur.adj.slice();
-      const cp = partnerOf(cur);
-      if (cp) next.push(cp);
-      for (const m of next) {
-        if (keep.has(m.id) || gone.has(m.id) || !state.alloc.has(m.id)) continue;
-        if (cp === m && (gone.has(cur.id))) continue;
-        keep.add(m.id);
-        queue.push(m);
-      }
-    }
+    const keep = reachFromRoot(gone);
     const removed = [];
     for (const id of state.alloc) if (!keep.has(id)) removed.push(id);
     return removed;
@@ -461,9 +475,10 @@
     if (def.kind === 'MODSPEC_CACHE') entry.grants = prev && prev.id === id ? prev.grants || [] : [];
     if (def.kind === 'ROOT_CONDUIT' && !entry.aff) entry.aff = AFFINITY_KEYS[0];
     state.subs.set(socket.id, entry);
+    dropStranded();
     changed();
   }
-  function removeSub(socket) { if (!state.subs.has(socket.id)) return; pushUndo(); state.subs.delete(socket.id); changed(); }
+  function removeSub(socket) { if (!state.subs.has(socket.id)) return; pushUndo(); state.subs.delete(socket.id); dropStranded(); changed(); }
   // A modspec cache holds 1 to 3 notables (ModspecCaches: node_count_chances).
   const cacheMax = def => (def.nodeCountChances || [1, 1, 1]).length;
   function setGrants(socket, grants) {
@@ -518,6 +533,7 @@
     state.subs.delete(socket.id); // one item per socket
     state.links.set(socket.id, exit.id);
     state.alloc.add(exit.id);
+    dropStranded();
     changed();
   }
   function unlinkInner(socket) {
@@ -536,24 +552,20 @@
     const before = state.alloc.size;
     for (const [s, e] of [...state.links]) if (switchedOff(byId.get(e))) { state.links.delete(s); state.alloc.delete(e); }
     for (const id of [...state.alloc]) if (switchedOff(byId.get(id))) state.alloc.delete(id);
+    dropStranded();
+    return before - state.alloc.size;
+  }
+  // Drop the nodes no longer joined to the root, with their options, anchor links and socket items. The game does the
+  // same after a socket's item changes (NodeAllocator.socketItem/unsocketItem: releaseNewlyStranded), which matters
+  // when Leap of Logic leaves.
+  function dropStranded() {
     if (state.root) {
-      const keep = new Set([state.root]);
-      const queue = [byId.get(state.root)];
-      for (let qi = 0; qi < queue.length; qi++) {
-        const cur = queue[qi];
-        const p = partnerOf(cur);
-        for (const m of p ? [...cur.adj, p] : cur.adj) {
-          if (keep.has(m.id) || !state.alloc.has(m.id)) continue;
-          keep.add(m.id);
-          queue.push(m);
-        }
-      }
+      const keep = reachFromRoot();
       for (const id of [...state.alloc]) if (!keep.has(id)) state.alloc.delete(id);
     }
     for (const id of [...state.choice.keys()]) if (!state.alloc.has(id)) state.choice.delete(id);
     for (const [s, e] of [...state.links]) if (!state.alloc.has(s) || !state.alloc.has(e)) { state.links.delete(s); state.alloc.delete(e); }
     dropOrphanSubs();
-    return before - state.alloc.size;
   }
   // Show or hide one Optional Volumes toggle. Hiding removes the build's nodes there (Undo brings them back).
   function setVolumeShown(id, on) {
@@ -860,14 +872,24 @@
     if (subCache) return subCache;
     const active = [...state.subs].filter(([s, e]) => state.alloc.has(s) && SUBS.has(e.id)).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([s, e]) => ({ socket: byId.get(s), def: SUBS.get(e.id), entry: e }));
-    const sc = { active, silent: new Set(), shellCount: new Map(), granted: new Map(), conduit: null, doctrine: null };
+    // RadiusUniques.Shaping: silent (node id -> the item silencing it, the first one in socket order), boost (small node id
+    // -> { percent, def }, summed over items, credited to the first) and free (freeEntryMap). Allocated or not, as in game.
+    const sc = { active, silent: new Map(), boost: new Map(), free: freeEntryMap(), shellCount: new Map(), granted: new Map(), conduit: null, doctrine: null };
     for (const a of active) {
       const r = subRadius(a.def);
       if (subLine(a.def, 'EVERY_AFFINITY_FLAT_PER_EMPTY_SHELL_NODE') && r) {
         // EmptyShells: small nodes in its radius grant nothing; the socket counts all of them, allocated or not.
         const smalls = nodesInRadius(a.socket, r).filter(n => n.tier === 'SMALL');
         sc.shellCount.set(a.socket.id, smalls.length);
-        for (const n of smalls) if (state.alloc.has(n.id)) sc.silent.add(n.id);
+        for (const n of smalls) if (!sc.silent.has(n.id)) sc.silent.set(n.id, a.def);
+      }
+      // Might of the Meek: notables in its radius grant nothing, small nodes get +percent% to their stat effects.
+      const meek = subLine(a.def, 'RADIUS_SMALL_NODE_EFFECT_PERCENT');
+      if (meek && meek.max && r) {
+        for (const n of nodesInRadius(a.socket, r)) {
+          if (n.tier === 'NOTABLE') { if (!sc.silent.has(n.id)) sc.silent.set(n.id, a.def); }
+          else if (n.tier === 'SMALL') { const b = sc.boost.get(n.id); sc.boost.set(n.id, b ? { ...b, percent: b.percent + meek.max } : { percent: meek.max, def: a.def }); }
+        }
       }
       if (a.def.kind === 'DOCTRINE' && !sc.doctrine && r) {
         sc.doctrine = { def: a.def, socket: a.socket, nodes: new Set(nodesInRadius(a.socket, r).filter(n => RADIUS_TIERS.has(n.tier)).map(n => n.id)) };
@@ -900,6 +922,23 @@
     subCache = sc;
     return sc;
   }
+  // Leap of Logic (RadiusUniques.build, RADIUS_NODES_ALLOCATE_UNCONNECTED): in an allocated socket, it lets the nodes in
+  // its radius, except roots and wormhole exits, be allocated without a connection (AllocationCheck.isConnected). Socket
+  // id -> those node ids, in socket order. Not cached: the prunes call it while the build changes.
+  function freeEntryMap() {
+    const out = new Map();
+    for (const [s, e] of [...state.subs].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+      const def = SUBS.get(e.id), socket = byId.get(s), r = subRadius(def);
+      if (!def || !socket || !r || !state.alloc.has(s) || !subLine(def, 'RADIUS_NODES_ALLOCATE_UNCONNECTED')) continue;
+      out.set(s, new Set(nodesInRadius(socket, r).filter(n => n.tier !== 'ROOT' && n.tier !== 'WORMHOLE_EXIT').map(n => n.id)));
+    }
+    return out;
+  }
+  const entersFreely = id => [...subState().free.values()].some(ids => ids.has(id));
+  // RadiusUniques.Shaping.effectFactor: a silenced node gets no boost.
+  const effectFactor = id => { const sc = subState(), b = !sc.silent.has(id) && sc.boost.get(id); return b ? 1 + b.percent / 100 : 1; };
+  // RadiusUniques.boosted: only effects with a stat mode scale (the extractor's statMode flag).
+  const boostedMagnitude = (effect, magnitude, factor) => (factor !== 1 && D.effects[effect]?.statMode ? magnitude * factor : magnitude);
   const grantedActive = id => { const g = subState().granted.get(id); return !!g && g.status === 'active'; };
   const held = id => sat(id) || grantedActive(id);
   // RootConduits.allocatedRoute: shortest route over allocated nodes from the root to the socket; exits only through partners.
@@ -1475,13 +1514,14 @@
   const volumeName = v => VOLUME_NAMES[v] || humanize(v);
 
   // ------------------------------------------------------------------ summary math
-  // Nodes that give their effects: allocated ones and nodes a modspec cache grants. Empty Shell nodes give nothing.
+  // Nodes that give their effects: allocated ones and nodes a modspec cache grants. Silenced nodes (Empty Shell, Might of the
+  // Meek) give nothing; factor is Might of the Meek's boost.
   function contributions() {
     const sc = subState();
     const list = [];
     for (const n of nodes) {
       if (!held(n.id) || sc.silent.has(n.id)) continue;
-      list.push({ node: n, type: effectiveType(n), integ: integratedOn(n) });
+      list.push({ node: n, type: effectiveType(n), integ: integratedOn(n), factor: effectFactor(n.id) });
     }
     return list;
   }
@@ -1505,11 +1545,11 @@
       if (secs) {
         const g = temp.get(secs) || { sums: new Map(), nodes: 0 };
         g.nodes++;
-        for (const e of typeEffects(c.type, c.integ)) add(e.effect, e.magnitude, 'node', g.sums, c.type.name, c.integ);
+        for (const e of typeEffects(c.type, c.integ)) add(e.effect, boostedMagnitude(e.effect, e.magnitude, c.factor), 'node', g.sums, c.type.name, c.integ);
         temp.set(secs, g);
         continue;
       }
-      for (const e of typeEffects(c.type, c.integ)) add(e.effect, e.magnitude, 'node', sums, c.type.name, c.integ);
+      for (const e of typeEffects(c.type, c.integ)) add(e.effect, boostedMagnitude(e.effect, e.magnitude, c.factor), 'node', sums, c.type.name, c.integ);
     }
     // Socket effects: Empty Shell affinity and the Root Conduit route.
     const sc = subState();
@@ -2987,9 +3027,14 @@
   function radiusNotesHtml(n) {
     const sc = subState();
     let html = '';
-    if (sc.silent.has(n.id)) html += `<div class="tt-warn">${trHtml('tooltip.shell.silenced')}</div>`;
-    else if (n.tier === 'SMALL' && sc.active.some(a => subLine(a.def, 'EVERY_AFFINITY_FLAT_PER_EMPTY_SHELL_NODE') && nodesInRadius(a.socket, subRadius(a.def)).includes(n))) {
-      html += `<div class="tt-note">${trHtml('tooltip.shell.inRadius')}</div>`;
+    // RadiusUniques.nodeLine, in the mod's wording.
+    const radiusLine = (key, fallback, args) => styled(blockText(key, textTemplate(fallback, args), args));
+    const boost = sc.boost.get(n.id);
+    if (sc.silent.has(n.id)) html += `<div class="tt-warn">${radiusLine('socketable.radiusEffect.silenced', 'tooltip.radius.silenced', { item: sc.silent.get(n.id).name })}</div>`;
+    else if (boost) html += `<div class="tt-note">${radiusLine('socketable.radiusEffect.boosted', 'tooltip.radius.boosted', { value: fmt(boost.percent), item: boost.def.name })}</div>`;
+    if (!sat(n.id)) {
+      const leap = [...sc.free].find(([, ids]) => ids.has(n.id));
+      if (leap) html += `<div class="tt-note">${trHtml('tooltip.radius.freeEntry', { item: SUBS.get(state.subs.get(leap[0]).id).name })}</div>`;
     }
     const d = sc.doctrine;
     if (d && d.nodes.has(n.id)) {
@@ -3184,8 +3229,21 @@
       return c && c.route ? tr('picker.summary.conduit', { bonus: 5 * c.count, affinity: affinityName(c.aff), count: c.count }) : tr('picker.summary.conduitNone');
     }
     if (subLine(def, 'EVERY_AFFINITY_FLAT_PER_EMPTY_SHELL_NODE')) {
-      const k = sc.shellCount.get(socket.id) || 0, silent = [...sc.silent].length;
-      return tr('picker.summary.shell', { small: k, count: silent });
+      const k = sc.shellCount.get(socket.id) || 0, silent = [...sc.silent].filter(([id, d]) => d === def && state.alloc.has(id)).length;
+      return tr('picker.summary.shell', { small: k, bonus: fmt(k * subLine(def, 'EVERY_AFFINITY_FLAT_PER_EMPTY_SHELL_NODE').max), count: silent });
+    }
+    const meek = subLine(def, 'RADIUS_SMALL_NODE_EFFECT_PERCENT');
+    if (meek) {
+      const inR = nodesInRadius(socket, subRadius(def)).filter(n => state.alloc.has(n.id));
+      return tr('picker.summary.meek', {
+        small: tr('picker.summary.meek.small', { count: inR.filter(n => n.tier === 'SMALL').length }),
+        notables: tr('picker.summary.meek.notables', { count: inR.filter(n => n.tier === 'NOTABLE').length }),
+        percent: fmt(meek.max),
+      });
+    }
+    if (subLine(def, 'RADIUS_NODES_ALLOCATE_UNCONNECTED')) {
+      const ids = sc.free.get(socket.id) || new Set();
+      return tr('picker.summary.leap', { nodes: tr('picker.summary.leap.nodes', { count: ids.size }), count: [...ids].filter(id => state.alloc.has(id)).length });
     }
     if (def.kind === 'DOCTRINE') {
       const d = sc.doctrine && sc.doctrine.socket === socket ? sc.doctrine : null;
@@ -3395,6 +3453,15 @@
           if (b === undefined || b === a || seen.has(b) || units[b].blocked) continue;
           seen.add(b); out[a].push(b); inn[b].push(a);
         }
+      }
+    }
+    // A Leap of Logic socket in the base: the nodes it lets in freely are one step from the base.
+    for (const [s, ids] of subState().free) {
+      if (unitOf.get(s) !== 0) continue;
+      for (const id of ids) {
+        const b = unitOf.get(id);
+        if (b === undefined || b === 0 || units[b].blocked || out[0].includes(b)) continue;
+        out[0].push(b); inn[b].push(0);
       }
     }
     return { units, unitOf, out, inn, N, base };
